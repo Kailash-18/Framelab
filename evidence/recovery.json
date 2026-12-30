@@ -1,0 +1,16 @@
+{
+  "concurrent_requests": 8,
+  "unique_jobs": 1,
+  "foreign_status": 404,
+  "worker_killed": true,
+  "lease": "advanced manually in isolated fixture",
+  "attempts": 2,
+  "after_crash": {
+    "available": 2,
+    "charged": 0
+  },
+  "after_completion_and_replay": {
+    "available": 2,
+    "charged": 1
+  }
+}

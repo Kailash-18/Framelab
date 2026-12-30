@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FrameLab · Generation studio</title><link rel="stylesheet" href="/assets/style.css">
+<script defer src="/assets/app.js"></script></head>
+<body><header><strong>◩ &nbsp; FrameLab</strong><small>DEMO / SYNTHETIC DATA</small><button hidden id="exit">Sign out</button></header>
+<main>
+<form id="login"><small>01 / ACCESS</small><h1>Open the studio</h1>
+<label>Account<select id="name"><option>luna</option><option>river</option><option>ops</option></select></label>
+<label>Password<input type="password" autocomplete="current-password" required id="password"></label>
+<button>Sign in →</button></form>
+<section hidden id="studio"><small>GENERATION / 30 SECOND SIMULATION</small><h1>Paper kite</h1>
+<p>One credit is held until the worker finishes. A failed job releases the hold.</p>
+<div class="grid" id="credits"></div><button id="generate">Generate video</button>
+<pre id="job" aria-live="polite"></pre></section>
+<section hidden id="ops"><small id="clock"></small><h1>Generation health</h1>
+<div id="metrics" class="grid"></div><div class="split"><article><small>HTTP RESPONSES / 60 S</small><div id="codes"></div></article>
+<article><small>ACTIVE ALERTS</small><div id="alerts"></div></article></div>
+<p>HTTP metrics cover the last minute. Job failure percentage covers all terminal jobs. Worker health expires after 15 seconds.</p></section>
+<p id="message" role="alert"></p></main></body></html>
