@@ -1,0 +1,17 @@
+# Example only. No account credentials, private keys or application passwords.
+enable_deployment = false
+name              = "framelab"
+region            = "ap-south-1"
+vpc_cidr          = "10.42.0.0/16"
+instance_type     = "t3.small"
+state_gib         = 12
+app_ami           = ""
+certificate_arn   = ""
+allowed_https     = []
+release_bucket    = ""
+release_sha256    = ""
+enable_nat        = false
+enable_bastion    = false
+bastion_ami       = ""
+admin_cidr        = ""
+ssh_key_name      = ""

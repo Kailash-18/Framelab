@@ -1,0 +1,64 @@
+name: framelab
+x-base: &base
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs: [/tmp]
+  pids_limit: 128
+  logging:
+    driver: json-file
+    options: {max-size: "8m", max-file: "3"}
+services:
+  api:
+    <<: *base
+    image: framelab:${RELEASE:-local}
+    build: .
+    environment:
+      SIGNING_KEY: ${SIGNING_KEY:?run bootstrap.py}
+      LUNA_PASSWORD: ${LUNA_PASSWORD:?missing}
+      RIVER_PASSWORD: ${RIVER_PASSWORD:?missing}
+      OPS_PASSWORD: ${OPS_PASSWORD:?missing}
+    volumes: [state:/data]
+    networks: [internal]
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health',timeout=2)"]
+      interval: 5s
+      timeout: 4s
+      retries: 8
+  worker:
+    <<: *base
+    image: framelab:${RELEASE:-local}
+    pull_policy: never
+    command: ["python","worker.py"]
+    depends_on:
+      api: {condition: service_healthy}
+    environment:
+      SLOTS: ${SLOTS:-8}
+    volumes: [state:/data]
+    network_mode: none
+    healthcheck:
+      test: ["CMD","python","-c","import sqlite3,time; t=sqlite3.connect('/data/studio.db').execute('SELECT max(seen) FROM pulse').fetchone()[0]; assert t and time.time()-t<15"]
+      interval: 5s
+      timeout: 4s
+      retries: 5
+  edge:
+    <<: *base
+    image: nginxinc/nginx-unprivileged:stable-alpine
+    entrypoint: ["nginx","-g","daemon off;"]
+    ports: ["${BIND_IP:-127.0.0.1}:${PORT:-8080}:8080"]
+    volumes: ["./edge/nginx.conf:/etc/nginx/nginx.conf:ro"]
+    networks: [public, internal]
+    healthcheck:
+      test: ["CMD","wget","-q","-O","/dev/null","http://127.0.0.1:8080/health"]
+      interval: 5s
+      timeout: 4s
+      retries: 8
+    depends_on:
+      api: {condition: service_healthy}
+networks:
+  public: {}
+  internal: {internal: true}
+volumes:
+  state: {}
+

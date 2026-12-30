@@ -1,0 +1,9 @@
+*
+!requirements.txt
+!core.py
+!api.py
+!monitor.py
+!access.py
+!worker.py
+!web
+!web/*

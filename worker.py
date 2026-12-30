@@ -21,7 +21,7 @@ def consume():
 
 if __name__ == "__main__":
     init()
-    workers = int(os.getenv("SLOTS", "4"))
+    workers = int(os.getenv("SLOTS", "8"))
     with ThreadPoolExecutor(workers) as pool:
         futures = [pool.submit(consume) for _ in range(workers)]
         while True:

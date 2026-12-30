@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+systemctl enable --now docker
+install -d -m 700 /opt/framelab /srv/framelab
+cd /opt/framelab
+
+# Wait for the specific encrypted EBS attachment. Never select a disk by position.
+disk=/dev/disk/by-id/nvme-Amazon_Elastic_Block_Store_${volume_id}
+for i in {1..90}; do
+  [[ -b "$disk" ]] && break
+  sleep 2
+done
+[[ -b "$disk" ]] || exit 1
+fs=$(blkid -o value -s TYPE "$disk" || true)
+if [[ -z "$fs" && -z "$(wipefs -n --noheadings "$disk")" ]]; then
+  mkfs.ext4 -q "$disk"
+elif [[ "$fs" != ext4 ]]; then
+  echo 'Unknown volume format. Refusing to mount.' >&2
+  exit 1
+fi
+uuid=$(blkid -o value -s UUID "$disk")
+grep -q "UUID=$uuid " /etc/fstab || echo "UUID=$uuid /srv/framelab ext4 defaults 0 2" >> /etc/fstab
+mountpoint -q /srv/framelab || mount /srv/framelab
+install -d -m 700 -o 10001 -g 10001 /srv/framelab/data
+
+for i in {1..12}; do
+  aws s3 cp 's3://${bucket}/${key}' release.tar.gz --region '${region}' --only-show-errors && break
+  sleep 5
+done
+echo '${digest}  release.tar.gz' | sha256sum -c -
+tar --no-same-owner -xzf release.tar.gz
+docker load -i images.tar
+if [[ ! -f /srv/framelab/.env ]]; then
+  (cd /srv/framelab && python3 /opt/framelab/bootstrap.py)
+fi
+ln -sfn /srv/framelab/.env .env
+export BIND_IP=0.0.0.0
+docker compose -f compose.yaml -f compose.aws.yaml up -d --no-build --pull never --wait --wait-timeout 120
+curl -fsS http://127.0.0.1:8080/health
+

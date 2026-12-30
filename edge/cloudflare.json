@@ -1,0 +1,33 @@
+{
+  "http_request_firewall_custom": [
+    {
+      "description": "Block internal files and unsupported methods",
+      "action": "block",
+      "expression": "(http.host eq \"studio.example.com\" and (not http.request.method in {\"GET\" \"POST\"} or http.request.uri.path in {\"/metrics\" \"/.env\" \"/studio.db\" \"/openapi.json\"} or starts_with(http.request.uri.path, \"/.git/\")))",
+      "enabled": true
+    },
+    {
+      "description": "Challenge suspicious page navigation only",
+      "action": "managed_challenge",
+      "expression": "(http.host eq \"studio.example.com\" and http.request.uri.path eq \"/\" and (http.user_agent eq \"\" or lower(http.user_agent) contains \"bot\" or lower(http.user_agent) contains \"curl\"))",
+      "enabled": true
+    }
+  ],
+  "http_ratelimit": [
+    {
+      "description": "Limit bursts to the demo catalog",
+      "action": "block",
+      "expression": "(http.host eq \"studio.example.com\" and http.request.uri.path eq \"/api/examples\")",
+      "ratelimit": {
+        "characteristics": [
+          "cf.colo.id",
+          "ip.src"
+        ],
+        "period": 10,
+        "requests_per_period": 12,
+        "mitigation_timeout": 10
+      },
+      "enabled": true
+    }
+  ]
+}

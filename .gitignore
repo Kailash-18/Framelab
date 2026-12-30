@@ -11,3 +11,15 @@ __pycache__/
 secrets/
 artifacts/
 node_modules/
+*.tfvars
+*.tfvars.json
+.terraform/
+*.tfplan
+.last-release
+crash.log
+*.tfvars.backup
+.env.*
+!.env.example
+*.p12
+*.har
+

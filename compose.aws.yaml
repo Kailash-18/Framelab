@@ -1,0 +1,7 @@
+volumes:
+  state:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: /srv/framelab/data

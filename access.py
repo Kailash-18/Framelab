@@ -57,6 +57,14 @@ class Window:
     def allow(self, key, limit, seconds=60):
         now = time.monotonic()
         with self.lock:
+            if len(self.hits) >= 4096 and key not in self.hits:
+                expired = [
+                    k for k, v in self.hits.items() if not v or now - v[-1] >= 60
+                ]
+                for k in expired:
+                    del self.hits[k]
+                if len(self.hits) >= 4096:
+                    return False
             bucket = self.hits[key]
             while bucket and now - bucket[0] >= seconds:
                 bucket.popleft()

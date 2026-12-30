@@ -82,7 +82,7 @@ async def audit(request: Request, call_next):
             response = Response(status_code=500)
     ms = round((time.perf_counter() - start) * 1000, 2)
     route = getattr(request.scope.get("route"), "path", "blocked")
-    if path not in {"/metrics", "/health", "/api/ops"}:
+    if response.status_code >= 400 or path not in {"/metrics", "/health", "/api/ops"}:
         monitor.record(response.status_code, ms)
     core.log("http", request=rid, route=route, status=response.status_code, ms=ms)
     response.headers.update(
@@ -91,7 +91,7 @@ async def audit(request: Request, call_next):
             "Cache-Control": "no-store",
             "X-Content-Type-Options": "nosniff",
             "Referrer-Policy": "no-referrer",
-            "Content-Security-Policy": "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'",
+            "Content-Security-Policy": "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; object-src 'none'",
         }
     )
     return response
@@ -119,7 +119,9 @@ def health():
 
 
 @app.get("/metrics")
-def metrics():
+def metrics(user=Depends(access.identity)):
+    if user != "ops":
+        raise HTTPException(403)
     return Response(monitor.export(target_ok()), media_type="text/plain")
 
 
@@ -212,3 +214,4 @@ def examples(request: Request, user=Depends(access.identity)):
             )
             return JSONResponse({"retry_after": 3, "challenge": token}, status_code=429)
     return {"examples": ["Paper kite", "Ceramic mug", "Bicycle"]}
+
