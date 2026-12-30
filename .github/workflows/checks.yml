@@ -1,0 +1,140 @@
+name: Release checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - name: Check Git history for secrets
+        run: docker run --rm -v "$PWD:/repo:ro" -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/repo zricethezav/gitleaks:v8.24.2 git /repo --redact --no-banner
+      - name: Audit direct and transitive dependencies
+        run: |
+          python -m pip install pip-audit bandit
+          pip-audit -r requirements-test.txt
+          bandit -ll -ii api.py core.py monitor.py access.py worker.py
+      - name: Build release image
+        run: docker build -t framelab:ci .
+      - uses: aquasecurity/trivy-action@0.33.1
+        with:
+          image-ref: framelab:ci
+          severity: HIGH,CRITICAL
+          exit-code: '1'
+          scanners: vuln
+      - uses: aquasecurity/trivy-action@0.33.1
+        with:
+          image-ref: nginxinc/nginx-unprivileged:stable-alpine
+          severity: HIGH,CRITICAL
+          exit-code: '1'
+          scanners: vuln
+      - name: Export software inventory
+        run: |
+          trivy image --severity LOW,MEDIUM --exit-code 0 framelab:ci
+          trivy image --format cyclonedx -o sbom.json framelab:ci
+      - uses: actions/upload-artifact@v4
+        with:
+          name: inventory
+          path: sbom.json
+  application:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - run: pip install -r requirements-test.txt
+      - name: Ledger, scope and access controls
+        run: |
+          python -m pytest -q
+          python security.py
+          python recovery.py
+      - name: Browser acceptance and alert evidence
+        env:
+          BROWSER_CHANNEL: ''
+        run: |
+          python -m playwright install --with-deps chromium
+          python capture.py
+      - name: Validate actual edge and worker
+        run: |
+          python bootstrap.py
+          docker compose config --quiet
+          docker compose build api
+          docker compose up -d --no-build --wait --wait-timeout 120
+          python smoke.py
+      - if: always()
+        run: if test -f .env; then docker compose down; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: application-evidence
+          path: |
+            evidence/security-after.json
+            artifacts/browser/
+            artifacts/recovery.json
+          if-no-files-found: warn
+  infrastructure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.14.8
+      - run: |
+          terraform -chdir=infra init -backend=false
+          terraform -chdir=infra validate
+          terraform -chdir=infra fmt -check
+          bash -n scripts/release.sh
+          bash -n scripts/package.sh
+          python -m json.tool edge/cloudflare.json > /dev/null
+  load:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    needs: application
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - uses: grafana/setup-k6-action@v1
+      - run: |
+          pip install -r requirements-test.txt
+          mkdir -p artifacts
+          { uname -a; lscpu; free -h; python --version; k6 version; pip freeze; } > artifacts/runner.txt
+          python k6lab.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: k6-comparison
+          path: artifacts/
+  release:
+    needs: [security, application, infrastructure, load]
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "All required checks passed. Deployment is manual."
+
+
+

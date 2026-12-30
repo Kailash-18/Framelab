@@ -114,4 +114,3 @@ if __name__ == "__main__":
         print(result, flush=True)
         report["runs"].append(result)
         (out / "burst.json").write_text(json.dumps(report, indent=2))
-

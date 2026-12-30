@@ -86,5 +86,5 @@ def run():
 if __name__ == "__main__":
     result = run()
     print(result)
-    Path("evidence").mkdir(exist_ok=True)
-    Path("evidence/recovery.json").write_text(json.dumps(result, indent=2))
+    Path("artifacts").mkdir(exist_ok=True)
+    Path("artifacts/recovery.json").write_text(json.dumps(result, indent=2))

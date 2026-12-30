@@ -1,0 +1,88 @@
+{
+  "os": "Windows-11-10.0.26300-SP0",
+  "cpu": "AMD64",
+  "logical_cpus": 16,
+  "python": "3.14.2",
+  "sqlite": "3.50.4",
+  "packages": {
+    "httpx": "0.28.1",
+    "uvicorn": "0.54.0",
+    "fastapi": "0.146.0"
+  },
+  "runs": [
+    {
+      "slots": 2,
+      "accepted": 50,
+      "unique": 50,
+      "errors": 0,
+      "burst_seconds": 1.842,
+      "accepted_per_s": 27.15,
+      "median_ms": 298.71,
+      "p95_ms": 1611.12,
+      "max_ms": 1838.09,
+      "samples": [
+        {
+          "seconds": 2.01,
+          "queued": 48,
+          "running": 2,
+          "done": 0,
+          "failed": 0,
+          "charges": 0
+        },
+        {
+          "seconds": 32.0,
+          "queued": 46,
+          "running": 2,
+          "done": 2,
+          "failed": 0,
+          "charges": 2
+        },
+        {
+          "seconds": 62.0,
+          "queued": 44,
+          "running": 2,
+          "done": 4,
+          "failed": 0,
+          "charges": 4
+        }
+      ]
+    },
+    {
+      "slots": 8,
+      "accepted": 50,
+      "unique": 50,
+      "errors": 0,
+      "burst_seconds": 1.942,
+      "accepted_per_s": 25.75,
+      "median_ms": 226.43,
+      "p95_ms": 1718.2,
+      "max_ms": 1934.44,
+      "samples": [
+        {
+          "seconds": 2.0,
+          "queued": 42,
+          "running": 8,
+          "done": 0,
+          "failed": 0,
+          "charges": 0
+        },
+        {
+          "seconds": 32.0,
+          "queued": 34,
+          "running": 8,
+          "done": 8,
+          "failed": 0,
+          "charges": 8
+        },
+        {
+          "seconds": 62.0,
+          "queued": 26,
+          "running": 8,
+          "done": 16,
+          "failed": 0,
+          "charges": 16
+        }
+      ]
+    }
+  ]
+}
