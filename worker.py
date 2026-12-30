@@ -1,0 +1,30 @@
+from core import init,db,claim,finish,log
+from concurrent.futures import ThreadPoolExecutor
+import time,os
+
+def consume():
+    while True:
+        item=claim()
+        if not item:
+            time.sleep(.5)
+            continue
+        try:
+            time.sleep(30)
+        except Exception:
+            finish(*item,False)
+        else:
+            finish(*item,True)
+
+if __name__=="__main__":
+    init()
+    workers=int(os.getenv("SLOTS","4"))
+    with ThreadPoolExecutor(workers) as pool:
+        futures=[pool.submit(consume) for _ in range(workers)]
+        while True:
+            for f in futures:
+                if f.done():
+                    log("worker_fault")
+                    os._exit(1)
+            with db(True) as c:
+                c.execute("INSERT OR REPLACE INTO pulse VALUES(1,?)",(time.time(),))
+            time.sleep(3)
