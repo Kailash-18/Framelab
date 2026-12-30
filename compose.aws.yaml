@@ -1,3 +1,12 @@
+# The host loads both images from a verified archive before Compose starts.
+services:
+  edge:
+    pull_policy: never
+  api:
+    pull_policy: never
+  worker:
+    pull_policy: never
+
 volumes:
   state:
     driver: local

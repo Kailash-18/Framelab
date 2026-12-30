@@ -22,6 +22,7 @@ fi
 uuid=$(blkid -o value -s UUID "$disk")
 grep -q "UUID=$uuid " /etc/fstab || echo "UUID=$uuid /srv/framelab ext4 defaults 0 2" >> /etc/fstab
 mountpoint -q /srv/framelab || mount /srv/framelab
+[[ "$(findmnt -n -o UUID --target /srv/framelab)" == "$uuid" ]] || exit 1
 install -d -m 700 -o 10001 -g 10001 /srv/framelab/data
 
 for i in {1..12}; do
@@ -30,12 +31,13 @@ for i in {1..12}; do
 done
 echo '${digest}  release.tar.gz' | sha256sum -c -
 tar --no-same-owner -xzf release.tar.gz
+chmod 0644 edge/nginx.conf
 docker load -i images.tar
 if [[ ! -f /srv/framelab/.env ]]; then
   (cd /srv/framelab && python3 /opt/framelab/bootstrap.py)
 fi
 ln -sfn /srv/framelab/.env .env
-export BIND_IP=0.0.0.0
+export BIND_IP=0.0.0.0 PORT=8080 RELEASE=local
+export EDGE_IMAGE=nginxinc/nginx-unprivileged:stable-alpine
 docker compose -f compose.yaml -f compose.aws.yaml up -d --no-build --pull never --wait --wait-timeout 120
 curl -fsS http://127.0.0.1:8080/health
-

@@ -1,0 +1,9 @@
+# A crashed service must fail CI, even if it could restart successfully.
+services:
+  api:
+    restart: "no"
+  worker:
+    restart: "no"
+  edge:
+    restart: "no"
+    pull_policy: never

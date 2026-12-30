@@ -63,6 +63,14 @@ The target check catches the assignment's specific bad config within one healthy
 
 GitHub Actions checks pull requests and pushes to main. Require the release job in branch protection after publishing. The workflow cannot configure branch protection itself. It has read-only repository access and no AWS credentials.
 
-Blocking checks include a secret finding, a known Python dependency vulnerability, medium-or-higher Bandit findings with at least medium confidence, high or critical image findings, failed tests, invalid Terraform, unsuccessful Compose startup or a k6 threshold failure. Scanner outages fail closed. Low and medium application image findings are reported for review without blocking release. Missing optional evidence uploads generate warnings. The generated CycloneDX inventory describes the application image. No deployment runs automatically.
+Blocking checks include a secret finding, a known Python dependency vulnerability, medium-or-higher Bandit findings with at least medium confidence, high or critical image findings, failed tests, invalid Terraform, unsuccessful Compose startup or a k6 threshold failure. Scanner outages fail closed. Low and medium application image findings are reported for review without blocking release. Missing optional evidence uploads generate warnings. Separate CycloneDX inventories cover both the app and edge images. No deployment runs automatically.
+## Reviewing a release
 
+The main workflow calls infrastructure.yml and images.yml. The release job evaluates every required result, including skipped and cancelled jobs. Pull requests only verify images. A successful main push or manual main run also produces a candidate archive and checksum. No workflow has an AWS trust token or permission to deploy.
 
+1. Review the selected commit and the release job. Check the image IDs, vulnerability reports, SBOMs, browser evidence and k6 profiles for the same run.
+2. The runner builds one application image. The API and worker share its ID. The edge has its own ID. CI checks all three running containers before smoke testing. Packaging fails if either tag moved.
+3. Download the candidate and verify the checksum. Verify its origin against the trusted workflow run independently. A checksum alone is not a signature. The candidate expires after three days. Evidence expires after seven.
+4. For local Compose keep the defaults. The ci override disables restarts to expose crashes. The aws override requires preloaded images and the mounted data disk. The release script is for a separate local build and does not promote the CI artifact.
+
+Resource limits in .env.example are initial ceilings. Check the memory and CPU available on the actual host. A healthy Docker probe reports state, and an exited process can restart under the normal profile. An unhealthy but still running process requires operator action.

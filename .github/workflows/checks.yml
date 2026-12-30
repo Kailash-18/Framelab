@@ -1,140 +1,125 @@
 name: Release checks
+
 on:
+  pull_request:
   push:
     branches: [main]
-  pull_request:
   workflow_dispatch:
+
 permissions:
   contents: read
+
 concurrency:
-  group: checks-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
 
 jobs:
   security:
-    runs-on: ubuntu-latest
-    timeout-minutes: 18
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - name: Scan history without exposing matched values
+        run: |
+          docker run --rm -v "$PWD:/repo:ro" \
+            -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory \
+            -e GIT_CONFIG_VALUE_0=/repo \
+            zricethezav/gitleaks:v8.24.2 git /repo --redact --no-banner
+      - uses: ./.github/actions/python
         with:
-          python-version: '3.14'
-      - name: Check Git history for secrets
-        run: docker run --rm -v "$PWD:/repo:ro" -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/repo zricethezav/gitleaks:v8.24.2 git /repo --redact --no-banner
-      - name: Audit direct and transitive dependencies
+          install: 'false'
+      - name: Audit dependencies and application code
         run: |
           python -m pip install pip-audit bandit
           pip-audit -r requirements-test.txt
           bandit -ll -ii api.py core.py monitor.py access.py worker.py
-      - name: Build release image
-        run: docker build -t framelab:ci .
-      - uses: aquasecurity/trivy-action@0.33.1
-        with:
-          image-ref: framelab:ci
-          severity: HIGH,CRITICAL
-          exit-code: '1'
-          scanners: vuln
-      - uses: aquasecurity/trivy-action@0.33.1
-        with:
-          image-ref: nginxinc/nginx-unprivileged:stable-alpine
-          severity: HIGH,CRITICAL
-          exit-code: '1'
-          scanners: vuln
-      - name: Export software inventory
-        run: |
-          trivy image --severity LOW,MEDIUM --exit-code 0 framelab:ci
-          trivy image --format cyclonedx -o sbom.json framelab:ci
-      - uses: actions/upload-artifact@v4
-        with:
-          name: inventory
-          path: sbom.json
+
+  infrastructure:
+    uses: ./.github/workflows/infrastructure.yml
+
   application:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.14'
-      - run: pip install -r requirements-test.txt
-      - name: Ledger, scope and access controls
+      - uses: ./.github/actions/python
+      - name: Check ledger invariants and tenant isolation
         run: |
-          python -m pytest -q
+          python -m pytest -q --junitxml=artifacts/tests.xml
           python security.py
           python recovery.py
-      - name: Browser acceptance and alert evidence
+      - name: Capture the browser journey and worker alert
         env:
           BROWSER_CHANNEL: ''
         run: |
           python -m playwright install --with-deps chromium
           python capture.py
-      - name: Validate actual edge and worker
+      - name: Check evidence completeness
         run: |
-          python bootstrap.py
-          docker compose config --quiet
-          docker compose build api
-          docker compose up -d --no-build --wait --wait-timeout 120
-          python smoke.py
-      - if: always()
-        run: if test -f .env; then docker compose down; fi
-      - uses: actions/upload-artifact@v4
+          for item in tests.xml recovery.json browser/{live,completed,alert}.png browser/network.json; do
+            test -s "artifacts/$item"
+          done
+          test -s evidence/security-after.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
-          name: application-evidence
+          name: acceptance-${{ github.sha }}
+          retention-days: 7
           path: |
             evidence/security-after.json
+            artifacts/tests.xml
             artifacts/browser/
             artifacts/recovery.json
-          if-no-files-found: warn
-  infrastructure:
-    runs-on: ubuntu-latest
-    timeout-minutes: 8
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: hashicorp/setup-terraform@v3
-        with:
-          terraform_version: 1.14.8
-      - run: |
-          terraform -chdir=infra init -backend=false
-          terraform -chdir=infra validate
-          terraform -chdir=infra fmt -check
-          bash -n scripts/release.sh
-          bash -n scripts/package.sh
-          python -m json.tool edge/cloudflare.json > /dev/null
+
   load:
-    runs-on: ubuntu-latest
-    timeout-minutes: 12
     needs: application
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.14'
+      - uses: ./.github/actions/python
       - uses: grafana/setup-k6-action@v1
-      - run: |
-          pip install -r requirements-test.txt
+      - name: Compare two and eight slots on the same runner
+        run: |
           mkdir -p artifacts
-          { uname -a; lscpu; free -h; python --version; k6 version; pip freeze; } > artifacts/runner.txt
+          { git rev-parse HEAD; uname -a; lscpu; free -h; python --version; k6 version; pip freeze; } > artifacts/runner.txt
           python k6lab.py
-      - uses: actions/upload-artifact@v4
+          for n in 2 8; do
+            test -s "artifacts/k6-$n.json"
+            test -s "artifacts/queue-$n.json"
+          done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: k6-comparison
+          name: k6-${{ github.sha }}
           path: artifacts/
+          retention-days: 7
+
+  images:
+    needs: [security, infrastructure, application, load]
+    uses: ./.github/workflows/images.yml
+
   release:
-    needs: [security, application, infrastructure, load]
-    runs-on: ubuntu-latest
+    if: always()
+    needs: [security, infrastructure, application, load, images]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
     steps:
-      - run: echo "All required checks passed. Deployment is manual."
-
-
+      - name: Reject cancelled, skipped or failed checks
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key)  \(.value.result)"' <<< "$RESULTS" >> "$GITHUB_STEP_SUMMARY"
+          jq -e 'all(.[]; .result == "success")' <<< "$RESULTS"
 

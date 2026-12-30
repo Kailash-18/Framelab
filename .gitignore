@@ -22,4 +22,7 @@ crash.log
 !.env.example
 *.p12
 *.har
-
+infra/backend.hcl
+infra/*.plan
+infra/*.tfplan.json
+infra/backend.tf

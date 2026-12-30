@@ -1,64 +1,111 @@
 name: framelab
-x-base: &base
+
+x-runtime: &runtime
+  init: true
   restart: unless-stopped
   read_only: true
   cap_drop: [ALL]
-  security_opt: ["no-new-privileges:true"]
-  tmpfs: [/tmp]
+  security_opt: [no-new-privileges:true]
+  tmpfs:
+    - /tmp:rw,noexec,nosuid,nodev,size=32m,mode=1777
   pids_limit: 128
   logging:
     driver: json-file
-    options: {max-size: "8m", max-file: "3"}
+    options:
+      max-size: "8m"
+      max-file: "3"
+
+x-probe: &probe
+  interval: 5s
+  timeout: 4s
+  retries: 5
+  start_period: 15s
+
+x-app: &app
+  <<: *runtime
+  image: framelab:${RELEASE:-local}
+  pull_policy: never
+  user: "10001:10001"
+  volumes:
+    - state:/data
+
 services:
   api:
-    <<: *base
-    image: framelab:${RELEASE:-local}
-    build: .
+    <<: *app
+    build:
+      context: .
+      dockerfile: Dockerfile
+    mem_limit: ${API_MEMORY:-384m}
+    cpus: ${API_CPUS:-1.0}
+    stop_grace_period: 20s
     environment:
       SIGNING_KEY: ${SIGNING_KEY:?run bootstrap.py}
-      LUNA_PASSWORD: ${LUNA_PASSWORD:?missing}
-      RIVER_PASSWORD: ${RIVER_PASSWORD:?missing}
-      OPS_PASSWORD: ${OPS_PASSWORD:?missing}
-    volumes: [state:/data]
+      LUNA_PASSWORD: ${LUNA_PASSWORD:?missing LUNA_PASSWORD}
+      RIVER_PASSWORD: ${RIVER_PASSWORD:?missing RIVER_PASSWORD}
+      OPS_PASSWORD: ${OPS_PASSWORD:?missing OPS_PASSWORD}
     networks: [internal]
     healthcheck:
-      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health',timeout=2)"]
-      interval: 5s
-      timeout: 4s
-      retries: 8
+      <<: *probe
+      test:
+        - CMD
+        - python
+        - -c
+        - |
+          from urllib.request import urlopen
+          with urlopen("http://127.0.0.1:8000/health", timeout=2) as response:
+              raise SystemExit(response.status != 200)
+
   worker:
-    <<: *base
-    image: framelab:${RELEASE:-local}
-    pull_policy: never
-    command: ["python","worker.py"]
-    depends_on:
-      api: {condition: service_healthy}
+    <<: *app
+    command: [python, worker.py]
+    network_mode: none
+    mem_limit: ${WORKER_MEMORY:-256m}
+    cpus: ${WORKER_CPUS:-0.75}
     environment:
       SLOTS: ${SLOTS:-8}
-    volumes: [state:/data]
-    network_mode: none
-    healthcheck:
-      test: ["CMD","python","-c","import sqlite3,time; t=sqlite3.connect('/data/studio.db').execute('SELECT max(seen) FROM pulse').fetchone()[0]; assert t and time.time()-t<15"]
-      interval: 5s
-      timeout: 4s
-      retries: 5
-  edge:
-    <<: *base
-    image: nginxinc/nginx-unprivileged:stable-alpine
-    entrypoint: ["nginx","-g","daemon off;"]
-    ports: ["${BIND_IP:-127.0.0.1}:${PORT:-8080}:8080"]
-    volumes: ["./edge/nginx.conf:/etc/nginx/nginx.conf:ro"]
-    networks: [public, internal]
-    healthcheck:
-      test: ["CMD","wget","-q","-O","/dev/null","http://127.0.0.1:8080/health"]
-      interval: 5s
-      timeout: 4s
-      retries: 8
     depends_on:
-      api: {condition: service_healthy}
+      api:
+        condition: service_healthy
+    healthcheck:
+      <<: *probe
+      test:
+        - CMD
+        - python
+        - -c
+        - |
+          import os, sqlite3, time
+          db = sqlite3.connect("file:" + os.environ["DB"] + "?mode=ro", uri=True, timeout=2)
+          last = db.execute("SELECT max(seen) FROM pulse").fetchone()[0]
+          raise SystemExit(0 if last and 0 <= time.time() - last < 15 else 1)
+
+  edge:
+    <<: *runtime
+    image: ${EDGE_IMAGE:-nginxinc/nginx-unprivileged:stable-alpine}
+    entrypoint: [nginx, -g, "daemon off;"]
+    mem_limit: ${EDGE_MEMORY:-128m}
+    cpus: ${EDGE_CPUS:-0.5}
+    ports:
+      - "${BIND_IP:-127.0.0.1}:${PORT:-8080}:8080"
+    volumes:
+      - type: bind
+        source: ./edge/nginx.conf
+        target: /etc/nginx/nginx.conf
+        read_only: true
+        bind:
+          create_host_path: false
+    networks: [public, internal]
+    depends_on:
+      api:
+        condition: service_healthy
+        restart: true
+    healthcheck:
+      <<: *probe
+      test: [CMD, wget, -q, -O, /dev/null, "http://127.0.0.1:8080/health"]
+
 networks:
   public: {}
-  internal: {internal: true}
+  internal:
+    internal: true
+
 volumes:
   state: {}
-
