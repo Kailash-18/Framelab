@@ -10,9 +10,9 @@ vpc_cidr          = "10.42.0.0/16"
 enable_ha = true
 max_hosts = 3
 queue_scaling = true
-instance_type = "t3.small"
-# For the S3 monitoring stack choose a larger host, e.g. t3.large,
-# and add the monitoring_digests map from artifacts/monitoring.tfvars.
+instance_type = "m7i-flex.large"
+# Short recording window. Add monitoring_digests from artifacts/monitoring.tfvars.
+metrics_block_minutes = 5
 app_ami       = ""
 
 hostname        = "studio.example.com"

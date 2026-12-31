@@ -69,6 +69,7 @@ printf '%s=%s\n' '${upper(replace(name, "-", "_"))}_IMAGE' "$image" >> deploymen
 %{ endfor ~}
 %{ endif ~}
 %{ if archive ~}
+echo 'METRICS_BLOCK=${block_minutes}m' >> deployment.env
 printf '%s\n' 'AWS_REGION=${region}' 'LOGS_BUCKET=${logs_bucket}' 'METRICS_BUCKET=${metrics_bucket}' 'STORAGE_ROLE=${storage_role}' 'APP_SG=${app_sg}' >> deployment.env
 python3 monitoring/archive/host.py install
 %{ endif ~}

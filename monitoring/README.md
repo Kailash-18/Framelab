@@ -36,7 +36,7 @@ Confirm that quorum returns to 1 and the receiver logs a resolved event. To stop
 
 Use the existing private EC2 Auto Scaling Group. Each instance runs collectors, Grafana and the query services. Fluent Bit forwards structured API, worker, Nginx and alert notifications to Loki. Prometheus uses the instance ID as an external label. Thanos Query reads live sidecars and the Store Gateway reads completed S3 blocks.
 
-Use a Linux AMI with Docker Compose 2.24.4 or newer, systemd, Python 3, AWS CLI, curl and a running SSM agent. The full stack adds about 3 GiB of container limits per host. Start with an 8 GiB host such as t3.large and measure memory pressure. Review EC2, NAT, S3 and ECR costs first.
+Use a Linux AMI with Docker Compose 2.24.4 or newer, systemd, Python 3, AWS CLI, curl and a running SSM agent. The full stack adds about 3 GiB of container limits per host. The example uses 8 GiB m7i-flex.large instances. Review EC2, NAT, S3 and ECR costs first.
 
 1. Follow [deployment](../docs/deployment.md) to apply the registry and seed a fresh application image. The image carries the monitoring files. Rebuild it whenever these files change.
 2. With the same registry variables, Bash, Docker, AWS CLI and jq, run `bash scripts/ecr.sh monitoring "metrics-$(git rev-parse --short HEAD)"`. Use a fresh tag for each run. Review the ECR scans and copy the seven-entry `monitoring_digests` map from `artifacts/monitoring.tfvars` into your untracked `infra/terraform.tfvars`. Set `instance_type` there. An empty map disables monitoring. A previous four-entry map only starts the per-host stack.
@@ -55,6 +55,8 @@ Submit a job, check both panels, then wait for a completed block. From the deplo
 
 ### Retention and failure modes
 
-Prometheus keeps up to 24 hours locally with a 512 MB target and uploads closed 30-minute blocks. The first upload can take longer than 30 minutes. Loki uses a single ingester copy per stream with a local write-ahead log. Unshipped data can be lost during abrupt termination. A prolonged outage can overflow the bounded log buffers. Each host evaluates alerts independently and duplicate notifications are possible.
+Prometheus keeps up to 24 hours locally with a 512 MB target. The example sets `metrics_block_minutes = 5` for a short verification run. The default is 30 minutes. Smaller blocks increase S3 requests. Allow extra time for block closure and upload. Verify the data before teardown.
+
+Loki uses a single ingester copy per stream with a local write-ahead log. Unshipped data can be lost during abrupt termination. A prolonged outage can overflow the bounded log buffers. Each host evaluates alerts independently and duplicate notifications are possible.
 
 Loki retention is 28 days. The encrypted private buckets expire objects after 30 days. The example `allow_teardown = true` permits Terraform to delete both buckets and their contents. Set it to false before deployment to protect nonempty buckets, and export required evidence before destroying a disposable stack.

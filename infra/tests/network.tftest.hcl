@@ -103,9 +103,10 @@ run "private_monitoring" {
 run "archive_on_existing_hosts" {
   command = plan
   variables {
-    monitoring_digests = { for name in ["alertmanager", "fluent-bit", "grafana", "loki", "node-exporter", "prometheus", "thanos"] : name => "sha256:${sha256(name)}" }
-    instance_type      = "t3.large"
-    enable_ha          = true
+    monitoring_digests    = { for name in ["alertmanager", "fluent-bit", "grafana", "loki", "node-exporter", "prometheus", "thanos"] : name => "sha256:${sha256(name)}" }
+    instance_type         = "m7i-flex.large"
+    metrics_block_minutes = 5
+    enable_ha             = true
   }
   assert {
     condition = (

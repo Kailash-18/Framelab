@@ -88,8 +88,8 @@ services:
       - --config.file=/settings/prometheus.yml
       - --storage.tsdb.path=/prometheus
       - --web.enable-admin-api
-      - --storage.tsdb.min-block-duration=30m
-      - --storage.tsdb.max-block-duration=30m
+      - --storage.tsdb.min-block-duration=${METRICS_BLOCK:-30m}
+      - --storage.tsdb.max-block-duration=${METRICS_BLOCK:-30m}
       - --storage.tsdb.retention.time=24h
       - --storage.tsdb.retention.size=512MB
     volumes:

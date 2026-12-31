@@ -37,6 +37,16 @@ variable "app_ami" {
   default     = ""
 }
 
+variable "metrics_block_minutes" {
+  description = "Prometheus block duration before Thanos upload. Use 5 for short verification runs."
+  type        = number
+  default     = 30
+  validation {
+    condition     = contains([5, 30, 120], var.metrics_block_minutes)
+    error_message = "Choose 5, 30 or 120 minutes."
+  }
+}
+
 variable "monitoring_digests" {
   description = "Optional ECR image digests for the host monitoring stack."
   type        = map(string)

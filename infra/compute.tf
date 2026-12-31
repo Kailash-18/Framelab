@@ -31,6 +31,7 @@ resource "aws_launch_template" "app" {
     minimum_hosts  = local.minimum_hosts
     monitoring     = var.monitoring_digests
     archive        = local.archive
+    block_minutes  = var.metrics_block_minutes
     storage_role   = local.archive ? aws_iam_role.storage[0].arn : ""
     logs_bucket    = local.archive ? aws_s3_bucket.telemetry["logs"].bucket : ""
     metrics_bucket = local.archive ? aws_s3_bucket.telemetry["metrics"].bucket : ""
