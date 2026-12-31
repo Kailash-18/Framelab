@@ -91,10 +91,10 @@ run "reject_unapproved_deploy" {
 run "two_zone_ha" {
   command = plan
   variables {
-    enable_ha       = true
+    enable_ha      = true
     allow_teardown = true
-    queue_scaling   = true
-    max_hosts       = 2
+    queue_scaling  = true
+    max_hosts      = 2
   }
   assert {
     condition = (
