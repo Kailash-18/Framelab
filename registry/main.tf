@@ -24,7 +24,7 @@ provider "aws" {
 }
 
 resource "aws_ecr_repository" "image" {
-  for_each             = toset(["app", "edge", "postgres", "controller", "agent", "python", "terraform"])
+  for_each             = toset(["app", "edge", "postgres", "controller", "agent", "python", "terraform", "prometheus", "alertmanager", "grafana", "node-exporter", "fluent-bit", "loki", "thanos"])
   name                 = "framelab/${each.key}"
   image_tag_mutability = "IMMUTABLE"
   force_delete         = var.allow_teardown

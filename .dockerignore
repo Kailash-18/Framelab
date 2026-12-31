@@ -6,3 +6,6 @@
 app/__pycache__/
 !web/
 !web/*
+!monitoring/
+!monitoring/**
+**/__pycache__/

@@ -1,0 +1,116 @@
+x-base: &base
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  networks: [telemetry]
+  tmpfs: [/tmp:size=32m,mode=1777]
+  logging:
+    driver: local
+    options: {max-size: "5m", max-file: "2"}
+
+services:
+  api:
+    networks: [telemetry]
+    secrets: [metrics_token]
+
+  alert-receiver:
+    <<: *base
+    image: ${APP_IMAGE:-framelab:${RELEASE:-local}}
+    pull_policy: never
+    command: [python, -m, uvicorn, app.telemetry:receiver, --host, "0.0.0.0", --port, "8001", --no-access-log]
+    mem_limit: 128m
+    secrets: [alert_token]
+
+  prometheus:
+    <<: *base
+    image: ${PROMETHEUS_IMAGE:-prom/prometheus:v3.5.0}
+    mem_limit: 384m
+    command:
+      - --config.file=/config/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=24h
+      - --storage.tsdb.retention.size=512MB
+    secrets: [metrics_token]
+    volumes:
+      - ./monitoring/prometheus:/config:ro
+      - metrics_data:/prometheus
+    healthcheck:
+      test: [CMD, wget, -qO-, http://127.0.0.1:9090/-/ready]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  alertmanager:
+    <<: *base
+    image: ${ALERTMANAGER_IMAGE:-prom/alertmanager:v0.28.1}
+    mem_limit: 96m
+    command: [--config.file=/config/alertmanager.yml, --storage.path=/alertmanager, --cluster.listen-address=]
+    secrets: [alert_token]
+    volumes:
+      - ./monitoring/alertmanager.yml:/config/alertmanager.yml:ro
+      - alert_data:/alertmanager
+    healthcheck:
+      test: [CMD, wget, -qO-, http://127.0.0.1:9093/-/ready]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+  node-exporter:
+    <<: *base
+    image: ${NODE_EXPORTER_IMAGE:-prom/node-exporter:v1.9.1}
+    mem_limit: 96m
+    command:
+      - --path.procfs=/host/proc
+      - --path.sysfs=/host/sys
+      - --collector.disable-defaults
+      - --collector.cpu
+      - --collector.meminfo
+      - --collector.loadavg
+      - --collector.diskstats
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+
+  grafana:
+    <<: *base
+    image: ${GRAFANA_IMAGE:-grafana/grafana:12.3.3}
+    mem_limit: 384m
+    networks: [telemetry, console]
+    ports: ["127.0.0.1:3000:3000"]
+    secrets: [grafana_password]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/grafana_password
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./monitoring/provisioning/datasources/prometheus.yaml:/etc/grafana/provisioning/datasources/prometheus.yaml:ro
+      - ./monitoring/provisioning/dashboards/provider.yaml:/etc/grafana/provisioning/dashboards/provider.yaml:ro
+      - ./monitoring/dashboards:/dashboards:ro
+    healthcheck:
+      test: [CMD, wget, -qO-, http://127.0.0.1:3000/api/health]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+networks:
+  telemetry:
+    internal: true
+  console: {}
+
+volumes:
+  metrics_data: {}
+  grafana_data: {}
+  alert_data: {}
+
+secrets:
+  metrics_token:
+    file: ./secrets/metrics_token
+  alert_token:
+    file: ./secrets/alert_token
+  grafana_password:
+    file: ./secrets/grafana_password

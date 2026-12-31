@@ -1,0 +1,163 @@
+# AWS only. Layer over compose.yaml, deploy/compose.aws.yaml and monitoring/compose.yaml.
+x-storage: &storage
+  network_mode: service:archive
+  depends_on: [archive]
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  tmpfs: [/tmp:size=32m,mode=1777]
+  environment:
+    AWS_REGION: ${AWS_REGION:?missing region}
+    AWS_EC2_METADATA_DISABLED: "true"
+    AWS_CONTAINER_CREDENTIALS_FULL_URI: http://127.0.0.1:9911/credentials
+
+x-forward: &forward
+  driver: fluentd
+  options:
+    fluentd-address: "127.0.0.1:24224"
+    fluentd-async: "true"
+    fluentd-buffer-limit: "4096"
+    mode: non-blocking
+    max-buffer-size: 4m
+    tag: "{{.Name}}"
+
+services:
+  api:
+    logging: !override
+      <<: *forward
+  worker:
+    logging: !override
+      <<: *forward
+  edge:
+    logging: !override
+      <<: *forward
+  alert-receiver:
+    logging: !override
+      <<: *forward
+
+  # Only the three S3 clients share this network namespace. The credential
+  # endpoint binds to loopback and has no host or bridge listener.
+  archive:
+    image: ${APP_IMAGE:?missing app digest}
+    pull_policy: never
+    command: [python, /opt/monitoring/archive/credentials.py]
+    restart: unless-stopped
+    mem_limit: 64m
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    networks: [storage, outbound]
+    volumes:
+      - /srv/framelab/session:/session:ro
+    ports:
+      - "${HOST_IP}:7946:7946/tcp"
+      - "${HOST_IP}:7946:7946/udp"
+      - "${HOST_IP}:9095:9095"
+      - "${HOST_IP}:10901:10901"
+
+  fluent-bit:
+    image: ${FLUENT_BIT_IMAGE:?missing fluent-bit digest}
+    command: [-c, /config/fluent-bit.conf]
+    restart: unless-stopped
+    cap_drop: [ALL]
+    read_only: true
+    security_opt: [no-new-privileges:true]
+    mem_limit: 128m
+    networks: [storage, forward]
+    environment:
+      HOST_ID: ${HOST_ID}
+    ports: ["127.0.0.1:24224:24224"]
+    volumes:
+      - ./monitoring/archive:/config:ro
+      - forward_data:/buffers
+
+  loki:
+    <<: *storage
+    stop_grace_period: 60s
+    image: ${LOKI_IMAGE:?missing loki digest}
+    command: [-config.file=/settings/loki.yaml]
+    mem_limit: 640m
+    volumes:
+      - ./generated:/settings:ro
+      - loki_data:/loki
+
+  prometheus:
+    networks: [storage]
+    command:
+      - --config.file=/settings/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --web.enable-admin-api
+      - --storage.tsdb.min-block-duration=30m
+      - --storage.tsdb.max-block-duration=30m
+      - --storage.tsdb.retention.time=24h
+      - --storage.tsdb.retention.size=512MB
+    volumes:
+      - ./generated:/settings:ro
+
+  sidecar:
+    <<: *storage
+    image: ${THANOS_IMAGE:?missing thanos digest}
+    user: "65534:65534"
+    mem_limit: 256m
+    command:
+      - sidecar
+      - --prometheus.url=http://prometheus:9090
+      - --tsdb.path=/prometheus
+      - --objstore.config-file=/settings/bucket.yml
+      - --grpc-address=0.0.0.0:10901
+      - --http-address=127.0.0.1:10902
+    volumes:
+      - metrics_data:/prometheus
+      - ./generated:/settings:ro
+
+  store:
+    <<: *storage
+    image: ${THANOS_IMAGE}
+    mem_limit: 512m
+    tmpfs: [/tmp:size=256m,mode=1777]
+    command:
+      - store
+      - --data-dir=/tmp/store
+      - --objstore.config-file=/settings/bucket.yml
+      - --grpc-address=0.0.0.0:10905
+      - --http-address=127.0.0.1:10906
+      - --index-cache-size=64MB
+      - --chunk-pool-size=64MB
+    volumes:
+      - ./generated:/settings:ro
+
+  query:
+    image: ${THANOS_IMAGE}
+    restart: unless-stopped
+    mem_limit: 256m
+    cap_drop: [ALL]
+    read_only: true
+    security_opt: [no-new-privileges:true]
+    networks: [storage, outbound]
+    command:
+      - query
+      - --http-address=0.0.0.0:10902
+      - --endpoint=archive:10905
+      - --endpoint=archive:10901
+      - --store.sd-files=/settings/peers.json
+      - --store.sd-interval=30s
+    volumes:
+      - ./generated:/settings:ro
+
+  grafana:
+    networks: [storage]
+    volumes:
+      - ./monitoring/archive/datasources.yaml:/etc/grafana/provisioning/datasources/prometheus.yaml:ro
+      - ./monitoring/archive/dashboards:/fleet:ro
+      - ./monitoring/archive/provider.yaml:/etc/grafana/provisioning/dashboards/fleet.yaml:ro
+
+networks:
+  storage:
+    internal: true
+  outbound: {}
+  forward: {}
+
+volumes:
+  loki_data: {}
+  forward_data: {}

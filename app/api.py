@@ -15,6 +15,7 @@ from app import access
 from app import core
 from app import monitor
 from app import pg_queue
+from app.telemetry import service_token
 
 web = Path(__file__).resolve().parents[1] / "web"
 limits = access.Window()
@@ -128,8 +129,8 @@ def health():
 
 
 @app.get("/metrics")
-def metrics(user=Depends(access.identity)):
-    if user != "ops":
+def metrics(request: Request):
+    if not service_token(request, "metrics_token") and access.identity(request) != "ops":
         raise HTTPException(403)
     return Response(monitor.export(target_ok()), media_type="text/plain")
 

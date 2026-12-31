@@ -1,0 +1,26 @@
+apiVersion: 1
+datasources:
+  - name: Prometheus
+    uid: framelab
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+    editable: false
+    jsonData:
+      timeInterval: 15s
+  - name: Fleet metrics
+    uid: fleet
+    type: prometheus
+    access: proxy
+    url: http://query:10902
+    editable: false
+    jsonData:
+      prometheusType: Thanos
+      timeInterval: 15s
+  - name: Fleet logs
+    uid: logs
+    type: loki
+    access: proxy
+    url: http://archive:3100
+    editable: false

@@ -11,6 +11,8 @@ enable_ha = true
 max_hosts = 3
 queue_scaling = true
 instance_type = "t3.small"
+# For the S3 monitoring stack choose a larger host, e.g. t3.large,
+# and add the monitoring_digests map from artifacts/monitoring.tfvars.
 app_ami       = ""
 
 hostname        = "studio.example.com"

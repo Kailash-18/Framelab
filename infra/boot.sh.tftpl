@@ -34,7 +34,7 @@ for role in api worker; do
   chmod 0444 "$dest.new"
   mv -f "$dest.new" "$dest"
 done
-# All replicas use one signing key and the same demo credentials.
+# All replicas use one signing key and the same application credentials.
 aws ssm get-parameter --region '${region}' --name '/${project}/app/env' \
   --with-decryption --query Parameter.Value --output text |
   python3 -c '
@@ -50,6 +50,29 @@ mv /srv/framelab/.env.new /srv/framelab/.env
 ln -sfn /srv/framelab/.env .env
 printf 'PGHOST=%s\nAPP_IMAGE=%s\nEDGE_IMAGE=%s\nBIND_IP=0.0.0.0\n' "$PGHOST" "$APP_IMAGE" "$EDGE_IMAGE" > deployment.env
 ln -sfn /srv/framelab/secrets secrets
+%{ if length(monitoring) > 0 ~}
+cid=$(docker create "$APP_IMAGE")
+mkdir -p monitoring
+docker cp "$cid:/opt/monitoring/." monitoring/
+docker rm "$cid"
+chmod -R a+rX monitoring
+for key in metrics_token alert_token grafana_password; do
+  if [[ ! -s "secrets/$key" ]]; then
+    python3 -c 'import secrets; print(secrets.token_hex(32))' > "secrets/$key"
+    chmod 0444 "secrets/$key"
+  fi
+done
+%{ for name, digest in monitoring ~}
+image='${registry}/framelab/${name}@${digest}'
+docker pull "$image"
+printf '%s=%s\n' '${upper(replace(name, "-", "_"))}_IMAGE' "$image" >> deployment.env
+%{ endfor ~}
+%{ endif ~}
+%{ if archive ~}
+printf '%s\n' 'AWS_REGION=${region}' 'LOGS_BUCKET=${logs_bucket}' 'METRICS_BUCKET=${metrics_bucket}' 'STORAGE_ROLE=${storage_role}' 'APP_SG=${app_sg}' >> deployment.env
+python3 monitoring/archive/host.py install
+%{ endif ~}
+echo 'COMPOSE_FILE=compose.yaml:compose.aws.yaml%{ if length(monitoring) > 0 }:monitoring/compose.yaml%{ endif }%{ if archive }:monitoring/archive/compose.yaml%{ endif }' >> deployment.env
 export BIND_IP=0.0.0.0 PORT=8080
 # Wait for the operator migration without placing the administrator secret on EC2.
 ready=false
@@ -69,7 +92,7 @@ if [[ "$ready" != true ]]; then
   echo "Database initialization pending. Follow db/README.md to start Compose." >&2
   exit 1
 fi
-docker compose -f compose.yaml -f compose.aws.yaml up -d --no-build --pull never --wait --wait-timeout 120
+docker compose --env-file .env --env-file deployment.env up -d --no-build --pull never --wait --wait-timeout 180
 curl -fsS http://127.0.0.1:8080/health
 
 %{ if queue_scaling ~}

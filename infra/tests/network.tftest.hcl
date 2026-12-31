@@ -88,6 +88,40 @@ run "reject_unapproved_deploy" {
   expect_failures = [terraform_data.guard]
 }
 
+run "private_monitoring" {
+  command = plan
+  variables {
+    monitoring_digests = { for name in ["alertmanager", "grafana", "node-exporter", "prometheus"] : name => "sha256:${sha256(name)}" }
+    instance_type      = "t3.medium"
+  }
+  assert {
+    condition     = !one(aws_launch_template.app.network_interfaces).associate_public_ip_address
+    error_message = "Monitoring must not expose an app instance."
+  }
+}
+
+run "archive_on_existing_hosts" {
+  command = plan
+  variables {
+    monitoring_digests = { for name in ["alertmanager", "fluent-bit", "grafana", "loki", "node-exporter", "prometheus", "thanos"] : name => "sha256:${sha256(name)}" }
+    instance_type      = "t3.large"
+    enable_ha          = true
+  }
+  assert {
+    condition = (
+      length(aws_s3_bucket.telemetry) == 2 && length(aws_s3_bucket_policy.tls) == 2 &&
+      length(aws_s3_bucket_server_side_encryption_configuration.telemetry) == 2 &&
+      alltrue([for b in aws_s3_bucket_public_access_block.telemetry : b.block_public_acls && b.ignore_public_acls && b.block_public_policy && b.restrict_public_buckets]) &&
+      alltrue([for b in aws_s3_bucket.telemetry : !b.force_destroy]) &&
+      aws_launch_template.app.metadata_options[0].http_put_response_hop_limit == 1 &&
+      length(aws_vpc_security_group_ingress_rule.peer) == 4 &&
+      alltrue([for r in aws_vpc_security_group_ingress_rule.peer : r.cidr_ipv4 == null && r.cidr_ipv6 == null]) &&
+      aws_autoscaling_group.app.min_size == 2
+    )
+    error_message = "S3 telemetry must keep IMDS private and the archive protected."
+  }
+}
+
 run "two_zone_ha" {
   command = plan
   variables {

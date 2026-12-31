@@ -67,6 +67,14 @@ jobs:
           done
           docker compose exec -T edge nginx -t
           python -m tests.smoke
+      - name: Check monitoring, worker outage and recovery
+        run: |
+          export COMPOSE_FILE="$COMPOSE_FILE:monitoring/compose.yaml"
+          docker compose pull grafana prometheus alertmanager node-exporter
+          docker compose up -d --no-build --pull never --wait --wait-timeout 180
+          docker compose exec -T prometheus promtool check config /config/prometheus.yml
+          docker compose exec -T alertmanager amtool check-config /config/alertmanager.yml
+          python -m tests.monitoring
       - name: Record service state without environment values
         if: always() && hashFiles('.env') != ''
         run: |
@@ -74,7 +82,7 @@ jobs:
           docker compose ps --all --format json > artifacts/audit/services.json
       - name: Stop the isolated CI project
         if: always() && hashFiles('.env') != ''
-        run: docker compose down --volumes --remove-orphans
+        run: COMPOSE_FILE="$COMPOSE_FILE:monitoring/compose.yaml" docker compose down --volumes --remove-orphans
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:

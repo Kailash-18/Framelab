@@ -22,6 +22,6 @@ Before launch create /<project>/app/env as a SecureString with the default SSM k
 
 4. If startup timed out, finish migration and replace timed-out hosts through the group so boot also installs the optional metric timer. For a manual Compose restart on an initialized host use /opt/framelab as root. The admin password stays outside the application.
 
-    docker compose --env-file .env --env-file deployment.env -f compose.yaml -f compose.aws.yaml up -d --no-build --pull never --wait
+    docker compose --env-file .env --env-file deployment.env up -d --no-build --pull never --wait
 
 Use schema.sql once on an empty database. Review migrations separately for an existing installation. No old data is imported. The direct Python lab still uses its own SQLite file.

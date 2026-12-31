@@ -40,6 +40,8 @@ def main():
                     raise SystemExit("The database is still protected.")
                 if resource["type"] == "aws_ecr_repository" and not before.get("force_delete"):
                     raise SystemExit("The registry is still protected.")
+                if resource["type"] == "aws_s3_bucket" and not before.get("force_destroy"):
+                    raise SystemExit("The telemetry bucket is still protected.")
                 deletes.append(resource["address"])
             if not deletes:
                 print(stack, "has nothing to remove in this workspace.")
@@ -57,7 +59,7 @@ def main():
             return
         account, region = target
         print("AWS account", account, "region", region)
-        print("Permanent deletion includes any listed RDS data and ECR images. No final snapshot.")
+        print("Permanent deletion includes listed S3 log and metric history, RDS data and ECR images. No final snapshot.")
         phrase = "DELETE " + account
         if input("Type " + phrase + " to continue: ").strip() != phrase:
             raise SystemExit("Cancelled before deletion.")

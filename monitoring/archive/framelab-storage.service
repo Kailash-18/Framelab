@@ -1,0 +1,9 @@
+[Unit]
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/framelab
+ExecStart=/usr/bin/python3 monitoring/archive/host.py refresh
+NoNewPrivileges=true
+TimeoutStartSec=70

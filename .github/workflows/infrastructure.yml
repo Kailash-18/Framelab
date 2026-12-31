@@ -62,3 +62,23 @@ jobs:
                 (.healthcheck.test | length > 0) and (.mem_limit != null))
             ' > /dev/null
           done
+      - name: Check private telemetry ports and log routing
+        env:
+          APP_IMAGE: framelab:local
+          AWS_REGION: ap-south-1
+          HOST_IP: 10.42.10.8
+          HOST_ID: i-0123456789abcdef0
+          LOKI_IMAGE: loki:check
+          FLUENT_BIT_IMAGE: fluent-bit:check
+          THANOS_IMAGE: thanos:check
+        run: |
+          docker compose -f compose.yaml -f deploy/compose.aws.yaml -f monitoring/compose.yaml \
+            -f monitoring/archive/compose.yaml config --format json |
+          jq -e '
+            .services as $s |
+            all(["api","worker","edge","alert-receiver"][]; $s[.].logging.driver == "fluentd") and
+            all(["loki","store","sidecar"][]; $s[.].network_mode == "service:archive") and
+            all($s.archive.ports[]; .host_ip == "10.42.10.8") and
+            all($s.grafana.ports[], $s["fluent-bit"].ports[]; .host_ip == "127.0.0.1") and
+            ($s.postgres == null) and ($s.api.environment.PGSSLMODE == "verify-full")
+          ' > /dev/null

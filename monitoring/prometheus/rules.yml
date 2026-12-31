@@ -1,0 +1,63 @@
+groups:
+  - name: framelab
+    rules:
+      - alert: InvalidApiTarget
+        expr: studio_target_ok == 0
+        for: 30s
+        labels: {severity: critical}
+        annotations:
+          summary: "Roll back the frontend config and check /api."
+      - alert: WorkerOffline
+        expr: studio_worker_up == 0
+        for: 30s
+        labels: {severity: critical}
+        annotations:
+          summary: "Check worker logs and PostgreSQL connectivity."
+      - alert: Backlog
+        expr: studio_queue > 20
+        for: 2m
+        labels: {severity: warning}
+        annotations:
+          summary: "Check throughput and worker capacity."
+      - alert: JobFailures
+        expr: studio_failed_fraction > 0.05
+        for: 2m
+        labels: {severity: warning}
+        annotations:
+          summary: "Inspect failed jobs and retries in the ledger."
+      - alert: ServerErrors
+        expr: sum(increase(studio_requests_total{status=~"5.."}[2m])) >= 3
+        for: 15s
+        labels: {severity: warning}
+        annotations:
+          summary: "Trace server errors by request ID."
+      - alert: SlowRequests
+        expr: histogram_quantile(0.95, sum by (le) (rate(studio_seconds_bucket[5m]))) > 1
+        for: 2m
+        labels: {severity: warning}
+        annotations:
+          summary: "Inspect API latency and database waits."
+      - alert: RepeatedDenials
+        expr: sum(increase(studio_requests_total{status=~"401|403"}[2m])) >= 5
+        for: 0s
+        labels: {severity: warning}
+        annotations:
+          summary: "Review denied requests and account activity."
+      - alert: Throttling
+        expr: sum(increase(studio_requests_total{status="429"}[2m])) >= 3
+        for: 0s
+        labels: {severity: warning}
+        annotations:
+          summary: "Inspect request bursts and edge logs."
+      - alert: ScrapeFailed
+        expr: up == 0
+        for: 45s
+        labels: {severity: critical}
+        annotations:
+          summary: "Check the affected service and scrape credentials."
+      - alert: HostMemory
+        expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.1
+        for: 2m
+        labels: {severity: warning}
+        annotations:
+          summary: "Check container memory limits and host capacity."

@@ -37,6 +37,20 @@ variable "app_ami" {
   default     = ""
 }
 
+variable "monitoring_digests" {
+  description = "Optional ECR image digests for the host monitoring stack."
+  type        = map(string)
+  default     = {}
+  validation {
+    condition = length(var.monitoring_digests) == 0 || (
+      (keys(var.monitoring_digests) == tolist(["alertmanager", "grafana", "node-exporter", "prometheus"]) ||
+      keys(var.monitoring_digests) == tolist(["alertmanager", "fluent-bit", "grafana", "loki", "node-exporter", "prometheus", "thanos"])) &&
+      alltrue([for digest in values(var.monitoring_digests) : can(regex("^sha256:[a-f0-9]{64}$", digest))])
+    )
+    error_message = "Use the four local monitoring digests, all seven S3 monitoring digests, or an empty map."
+  }
+}
+
 variable "instance_type" {
   type    = string
   default = "t3.small"

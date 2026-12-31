@@ -19,6 +19,8 @@ Review each plan before applying. Use a new tag for each release. Omit `--jenkin
 
 ## 2. Configure the application
 
+For private Grafana with S3 logs and metrics, follow the [monitoring setup](../monitoring/README.md#aws) before the infrastructure plan. The seven monitoring images run on the existing ASG. Review the host size, S3 retention and teardown settings.
+
 Copy `infra/terraform.tfvars.example` to `infra/terraform.tfvars`. Fill the account, zones, prepared AMI, hostname, regional ACM certificate ARN and HTTPS source ranges. Replace the empty digests with values from `artifacts/images.tfvars`. Follow the [AMI and Jenkins requirements](../infra/README.md). Jenkins needs its own agent AMI and `enable_jenkins = true`.
 
 Arrange access for the first database migration. For the included bastion set `enable_bastion = true`, `bastion_ami`, `ssh_key_name` and your public IPv4 address as `admin_cidr` with a /32 mask. Create all three [SSM SecureString parameters](../db/README.md) before launch. Each value in the application JSON must be a distinct 64-character lowercase hexadecimal string.

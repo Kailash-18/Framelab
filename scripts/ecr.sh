@@ -19,10 +19,30 @@ publish() {
   digest=$(aws ecr describe-images --repository-name "framelab/$name" \
     --image-ids "imageTag=$tag" --query 'imageDetails[0].imageDigest' --output text)
   [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
-  printf '%s_digest = "%s"\n' "$name" "$digest" | tee -a artifacts/images.tfvars
+  if [[ "$name" =~ ^(prometheus|grafana|node-exporter|alertmanager|fluent-bit|loki|thanos)$ ]]; then
+    printf '  "%s" = "%s"\n' "$name" "$digest" >> artifacts/monitoring.tfvars.tmp
+  else
+    printf '%s_digest = "%s"\n' "$name" "$digest" | tee -a artifacts/images.tfvars
+  fi
 }
 
 case "${1:-}" in
+  monitoring)
+    tag=${2:?Choose a unique monitoring tag}
+    echo 'monitoring_digests = {' > artifacts/monitoring.tfvars.tmp
+    for name in prometheus grafana node-exporter alertmanager fluent-bit loki thanos; do
+      case "$name" in
+        fluent-bit) image=fluent/fluent-bit:4.0.9 ;;
+        loki) image=grafana/loki:3.5.7 ;;
+        thanos) image=quay.io/thanos/thanos:v0.39.2 ;;
+        *) image=$(docker compose -f monitoring/compose.yaml config --no-consistency --format json | jq -er --arg name "$name" '.services[$name].image') ;;
+      esac
+      docker pull --platform linux/amd64 "$image"
+      publish "$name" "$image"
+    done
+    echo '}' >> artifacts/monitoring.tfvars.tmp
+    mv artifacts/monitoring.tfvars.tmp artifacts/monitoring.tfvars
+    ;;
   seed)
     tag=${2:?Choose a unique seed tag}
     : > artifacts/images.tfvars
@@ -56,5 +76,5 @@ case "${1:-}" in
     : > artifacts/images.tfvars
     publish app "$(cat artifacts/app.id)"
     ;;
-  *) echo 'Expected seed, prepare or publish' >&2; exit 2 ;;
+  *) echo 'Expected seed, monitoring, prepare or publish' >&2; exit 2 ;;
 esac

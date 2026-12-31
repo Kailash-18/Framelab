@@ -7,6 +7,7 @@ FrameLab simulates a 30-second video job. The API returns a job ID immediately. 
 | Folder | Contents |
 |---|---|
 | [app](app/) | HTTP API, job queue, worker, monitoring and local startup |
+| [monitoring](monitoring/) | Grafana dashboard, Prometheus rules, Alertmanager and Node Exporter |
 | [requirements](requirements/) | Runtime and test dependencies |
 | [web](web/) | Video studio and operations dashboard |
 | [db](db/) | PostgreSQL schema, role permissions and initialization |
@@ -40,6 +41,19 @@ Open [FrameLab](http://127.0.0.1:8080). Use the password from your local `.env` 
 | Operations | `OPS_PASSWORD` | Follow queue depth, worker status and alerts in another tab |
 
 Stop with `docker compose down`. The PostgreSQL volume retains the ledger. For the SQLite version without Docker, see [local setup](docs/operations.md).
+
+## Monitoring
+
+On AWS, [FrameLab fleet](monitoring/README.md#aws) puts logs from Loki and metrics from Thanos on one Grafana dashboard. Both use private S3 storage. The local stack below works without AWS.
+
+To start the optional stack after building the API, run the following from the repository root.
+
+```sh
+python -m app.bootstrap
+docker compose -f compose.yaml -f compose.override.yaml -f monitoring/compose.yaml up -d --build --wait
+```
+
+Open [FrameLab operations](http://127.0.0.1:3000/d/framelab) as `admin` using the password in `secrets/grafana_password`. See the [monitoring runbook](monitoring/README.md) for AWS setup and alert checks.
 
 ## Review the work
 

@@ -9,6 +9,23 @@ resource "aws_iam_role" "app" {
   })
 }
 
+resource "aws_iam_role_policy" "monitoring_session" {
+  count = length(var.monitoring_digests) > 0 ? 1 : 0
+  role  = aws_iam_role.app.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect = "Allow"
+      Action = [
+        "ssm:UpdateInstanceInformation",
+        "ssmmessages:CreateControlChannel", "ssmmessages:OpenControlChannel",
+        "ssmmessages:CreateDataChannel", "ssmmessages:OpenDataChannel"
+      ]
+      Resource = "*"
+    }]
+  })
+}
+
 resource "aws_iam_instance_profile" "app" {
   name_prefix = "${var.name}-"
   role        = aws_iam_role.app.name
@@ -86,7 +103,7 @@ resource "aws_iam_instance_profile" "jenkins_agent" {
 }
 
 resource "aws_iam_role_policy" "ecr" {
-  for_each = merge({ app = ["app", "edge"] }, var.enable_jenkins ? {
+  for_each = merge({ app = concat(["app", "edge"], keys(var.monitoring_digests)) }, var.enable_jenkins ? {
     controller = ["controller"]
     agent      = ["agent", "app", "edge", "postgres", "python", "terraform"]
   } : {})

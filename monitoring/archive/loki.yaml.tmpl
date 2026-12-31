@@ -1,0 +1,59 @@
+auth_enabled: false
+server:
+  http_listen_port: 3100
+  grpc_listen_port: 9095
+
+common:
+  path_prefix: /loki
+  instance_addr: ${HOST_IP}
+  replication_factor: 1
+  ring:
+    kvstore:
+      store: memberlist
+
+memberlist:
+  node_name: ${HOST_ID}
+  bind_port: 7946
+  advertise_addr: ${HOST_IP}
+  advertise_port: 7946
+  join_members: ${SEEDS}
+  abort_if_cluster_join_fails: false
+  rejoin_interval: 1m
+
+schema_config:
+  configs:
+    - from: "2024-01-01"
+      store: tsdb
+      object_store: s3
+      schema: v13
+      index:
+        prefix: framelab_
+        period: 24h
+
+storage_config:
+  aws:
+    region: ${AWS_REGION}
+    bucketnames: ${LOGS_BUCKET}
+  tsdb_shipper:
+    active_index_directory: /loki/index
+    cache_location: /loki/cache
+
+ingester:
+  chunk_idle_period: 2m
+  max_chunk_age: 10m
+  wal:
+    enabled: true
+    dir: /loki/wal
+    flush_on_shutdown: true
+    replay_memory_ceiling: 128MB
+
+compactor:
+  working_directory: /loki/compactor
+  retention_enabled: true
+  delete_request_store: s3
+
+limits_config:
+  retention_period: 672h
+  max_query_parallelism: 4
+analytics:
+  reporting_enabled: false

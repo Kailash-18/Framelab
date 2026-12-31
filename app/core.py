@@ -90,7 +90,10 @@ def reap(c, now):
 
 def claim():
     if pg_queue.enabled():
-        return pg_queue.claim()
+        item = pg_queue.claim()
+        if item:
+            log("claimed", job=str(item[0]), attempt=item[1])
+        return item
     now = time.time()
     with db(True) as c:
         reap(c, now)
@@ -109,7 +112,10 @@ def claim():
 
 def finish(jid, n, ok):
     if pg_queue.enabled():
-        return pg_queue.finish(jid, n, ok)
+        changed = pg_queue.finish(jid, n, ok)
+        state = "done" if ok else ("failed" if n >= 3 else "queued")
+        log(state if changed else "stale", job=str(jid), attempt=n)
+        return changed
     with db(True) as c:
         state = "done" if ok else ("failed" if n >= 3 else "queued")
         changed = c.execute(

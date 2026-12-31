@@ -27,7 +27,8 @@ if __name__ == "__main__":
         folder.mkdir(mode=0o700, exist_ok=True)
         if os.name == "posix":
             folder.chmod(0o700)
-        for name in ("admin_password", "api_password", "worker_password"):
+        for name in ("admin_password", "api_password", "worker_password",
+                     "metrics_token", "alert_token", "grafana_password"):
             secret = folder / name
             if not secret.exists():
                 with secret.open("x") as output:
