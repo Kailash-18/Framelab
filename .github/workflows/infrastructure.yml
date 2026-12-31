@@ -40,7 +40,9 @@ jobs:
           terraform test -no-color
       - name: Check the release scripts and edge policy syntax
         run: |
-          for file in scripts/*.sh infra/*.sh.tftpl; do bash -n "$file"; done
+          rendered=$(mktemp -d)
+          python3 -m tests.render_boot "$rendered"
+          for file in scripts/*.sh "$rendered"/*.sh; do bash -n "$file"; done
           jq -e '(.http_request_firewall_custom | length) >= 2 and (.http_ratelimit | length) > 0' edge/cloudflare.json
       - name: Verify each effective Compose configuration
         run: |
