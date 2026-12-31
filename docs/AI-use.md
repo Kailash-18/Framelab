@@ -1,5 +1,3 @@
 # AI disclosure
 
-I used ChatGPT and Codex to speed up coding, especially repetitive setup and configuration. They also helped write substantial parts of the application, Terraform, CI pipelines and tests, review code for syntax and logic errors, run local checks and draft documentation.
-
-The local results include AI-assisted runs. The README lists which environments still need verification.
+I chose PostgreSQL for the job queue, private EC2 instances for the AWS design and S3 for log and metric storage. I used ChatGPT and Codex to turn those decisions into architecture diagrams, speed up deployment setup and improve the implementation. They also helped develop the job and credit logic, write Terraform, CI workflows and tests, review code and draft documentation.
