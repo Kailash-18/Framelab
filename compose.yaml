@@ -23,11 +23,9 @@ x-probe: &probe
 
 x-app: &app
   <<: *runtime
-  image: framelab:${RELEASE:-local}
+  image: ${APP_IMAGE:-framelab:${RELEASE:-local}}
   pull_policy: never
   user: "10001:10001"
-  volumes:
-    - state:/data
 
 services:
   api:
@@ -39,11 +37,18 @@ services:
     cpus: ${API_CPUS:-1.0}
     stop_grace_period: 20s
     environment:
+      EXPECTED_WORKERS: "${EXPECTED_WORKERS:-1}"
+      FRAMELAB_EDGE_LIMITS: "1"
       SIGNING_KEY: ${SIGNING_KEY:?run bootstrap.py}
       LUNA_PASSWORD: ${LUNA_PASSWORD:?missing LUNA_PASSWORD}
       RIVER_PASSWORD: ${RIVER_PASSWORD:?missing RIVER_PASSWORD}
       OPS_PASSWORD: ${OPS_PASSWORD:?missing OPS_PASSWORD}
-    networks: [internal]
+      PGHOST: ${PGHOST:-postgres}
+      PGDATABASE: framelab
+      PGUSER: framelab_api
+      PG_PASSWORD_FILE: /run/secrets/api_password
+    secrets: [api_password]
+    networks: [internal, ledger]
     healthcheck:
       <<: *probe
       test:
@@ -58,11 +63,16 @@ services:
   worker:
     <<: *app
     command: [python, worker.py]
-    network_mode: none
     mem_limit: ${WORKER_MEMORY:-256m}
     cpus: ${WORKER_CPUS:-0.75}
     environment:
       SLOTS: ${SLOTS:-8}
+      PGHOST: ${PGHOST:-postgres}
+      PGDATABASE: framelab
+      PGUSER: framelab_worker
+      PG_PASSWORD_FILE: /run/secrets/worker_password
+    secrets: [worker_password]
+    networks: [ledger]
     depends_on:
       api:
         condition: service_healthy
@@ -73,10 +83,8 @@ services:
         - python
         - -c
         - |
-          import os, sqlite3, time
-          db = sqlite3.connect("file:" + os.environ["DB"] + "?mode=ro", uri=True, timeout=2)
-          last = db.execute("SELECT max(seen) FROM pulse").fetchone()[0]
-          raise SystemExit(0 if last and 0 <= time.time() - last < 15 else 1)
+          import pg_queue
+          raise SystemExit(0 if pg_queue.online() else 1)
 
   edge:
     <<: *runtime
@@ -104,8 +112,12 @@ services:
 
 networks:
   public: {}
+  ledger: {}
   internal:
     internal: true
 
-volumes:
-  state: {}
+secrets:
+  api_password:
+    file: ./secrets/api_password
+  worker_password:
+    file: ./secrets/worker_password

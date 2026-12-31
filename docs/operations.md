@@ -10,11 +10,11 @@ py -3.14 -m venv .venv
 .\.venv\Scripts\python.exe local.py
 ```
 
-Open http://127.0.0.1:8000. The launcher creates .env only if absent. Keep the file private. Use the account name luna, river or ops and the corresponding generated password. Open ops in a separate tab. Each user starts with three fictional credits. Ctrl+C stops the processes. The direct launcher skips Nginx and stores studio.db in the working directory.
+Open http://127.0.0.1:8000. The launcher creates .env only if absent. Keep the file private. Choose Kailash (`LUNA_PASSWORD`) or Kishore (`RIVER_PASSWORD`). Open Operations (`OPS_PASSWORD`) in a separate tab. The internal account IDs remain `luna`, `river` and `ops` to preserve existing jobs. Each user starts with three fictional credits. Ctrl+C stops the processes. The direct launcher skips Nginx and stores studio.db in the working directory.
 
 ## Compose
 
-Use Linux containers and Compose v2. If you skipped the launcher, run python bootstrap.py once. The script refuses to overwrite an existing .env. Use generated hexadecimal values. The example file documents names only.
+Use Linux containers and Compose v2. If you skipped the launcher, run python bootstrap.py once. Run it again after upgrades to append missing keys without rotating existing credentials. Use generated hexadecimal values. The example file documents names only.
 
 ```sh
 docker compose config --quiet
@@ -24,7 +24,7 @@ docker compose ps
 docker compose logs --tail 80 api worker edge
 ```
 
-Visit http://127.0.0.1:8080. Only Nginx has a published port. The worker has no network interface apart from loopback. A named local volume carries the queue, ledger and heartbeat. The direct launcher and Compose use different databases. Never mount SQLite over a network filesystem or run it across hosts.
+Visit http://127.0.0.1:8080. Only Nginx has a published port. The worker connects to PostgreSQL over the ledger network and publishes no ports. A named local volume carries the queue, ledger and heartbeat. The direct launcher and Compose use different databases. Never mount SQLite over a network filesystem or run it across hosts.
 
 SLOTS defaults to 8. PORT defaults to 8080 for Compose. BIND_IP stays on loopback except behind the private host security group. Use a single API process because request limits and counters live in memory. Do not paste docker compose config output or inspect dumps into evidence.
 
@@ -32,7 +32,7 @@ SLOTS defaults to 8. PORT defaults to 8080 for Compose. BIND_IP stays on loopbac
 
 On a reviewed Linux checkout use bash scripts/release.sh after the release checks pass. It tags the API and worker image with the short commit, waits for health and checks the served frontend configuration. The last healthy tag is stored in .last-release. On failure the script attempts to restore the previous app image. The first release has no fallback. Expect downtime. The script assumes default local port settings unless exported in the shell.
 
-For a bad edge or Compose change, restore the reviewed config from the previous Git tag and recreate the stack. For a database change, pause writes, back up the database with the SQLite backup API and test restore before migrating. Restore data only after reconciling charges made since the backup. Never use volume deletion as a rollback. Stop with docker compose down. Preserve evidence separately.
+For a bad edge or Compose change, restore the reviewed config from the previous Git tag and recreate the stack. For a database change, pause writes, use pg_dump for Compose PostgreSQL, an RDS snapshot for AWS or the SQLite backup API for the direct lab and test restore before migrating. Restore data only after reconciling charges made since the backup. Never use volume deletion as a rollback. Stop with docker compose down. Preserve evidence separately.
 
 ## Alerts and triage
 

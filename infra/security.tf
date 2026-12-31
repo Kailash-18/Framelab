@@ -35,14 +35,6 @@ resource "aws_vpc_security_group_ingress_rule" "from_alb" {
   to_port                      = 8080
 }
 
-resource "aws_vpc_security_group_egress_rule" "release" {
-  security_group_id = aws_security_group.app.id
-  ip_protocol       = "tcp"
-  from_port         = 443
-  to_port           = 443
-  prefix_list_id    = aws_vpc_endpoint.s3.prefix_list_id
-}
-
 resource "aws_vpc_security_group_egress_rule" "updates" {
   count             = var.enable_nat ? 1 : 0
   security_group_id = aws_security_group.app.id
@@ -84,4 +76,54 @@ resource "aws_vpc_security_group_ingress_rule" "ssh" {
   ip_protocol                  = "tcp"
   from_port                    = 22
   to_port                      = 22
+}
+
+resource "aws_security_group" "jenkins_controller" {
+  count       = var.enable_jenkins ? 1 : 0
+  vpc_id      = aws_vpc.main.id
+  name_prefix = "${var.name}-jenkins-controller-"
+  description = "Private Jenkins controller - only the private agent can reach its inbound agent port."
+}
+
+resource "aws_security_group" "jenkins_agent" {
+  count       = var.enable_jenkins ? 1 : 0
+  vpc_id      = aws_vpc.main.id
+  name_prefix = "${var.name}-jenkins-agent-"
+  description = "Private build agent - no inbound network access."
+}
+
+resource "aws_vpc_security_group_egress_rule" "jenkins_controller_https" {
+  count             = var.enable_jenkins ? 1 : 0
+  security_group_id = aws_security_group.jenkins_controller[0].id
+  ip_protocol       = "tcp"
+  from_port         = 443
+  to_port           = 443
+  cidr_ipv4         = "0.0.0.0/0"
+}
+
+resource "aws_vpc_security_group_ingress_rule" "jenkins_from_agent_remoting" {
+  count                        = var.enable_jenkins ? 1 : 0
+  security_group_id            = aws_security_group.jenkins_controller[0].id
+  referenced_security_group_id = aws_security_group.jenkins_agent[0].id
+  ip_protocol                  = "tcp"
+  from_port                    = 50000
+  to_port                      = 50000
+}
+
+resource "aws_vpc_security_group_egress_rule" "jenkins_agent_to_controller_remoting" {
+  count                        = var.enable_jenkins ? 1 : 0
+  security_group_id            = aws_security_group.jenkins_agent[0].id
+  referenced_security_group_id = aws_security_group.jenkins_controller[0].id
+  ip_protocol                  = "tcp"
+  from_port                    = 50000
+  to_port                      = 50000
+}
+
+resource "aws_vpc_security_group_egress_rule" "jenkins_agent_https" {
+  count             = var.enable_jenkins ? 1 : 0
+  security_group_id = aws_security_group.jenkins_agent[0].id
+  ip_protocol       = "tcp"
+  from_port         = 443
+  to_port           = 443
+  cidr_ipv4         = "0.0.0.0/0"
 }

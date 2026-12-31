@@ -3,19 +3,13 @@ output "alb_dns" {
   value       = aws_lb.edge.dns_name
 }
 
-output "private_address" {
-  description = "Private address reachable through the approved admin path."
-  value       = aws_instance.app.private_ip
+output "app_group" {
+  value = aws_autoscaling_group.app.name
 }
 
 output "jump_address" {
   description = "Null unless SSH access was explicitly enabled."
   value       = try(aws_instance.bastion[0].public_ip, null)
-}
-
-output "release_key" {
-  description = "Object key expected by the instance role and S3 gateway endpoint."
-  value       = local.release
 }
 
 output "network" {
@@ -25,4 +19,19 @@ output "network" {
     public  = { for k, subnet in aws_subnet.public : k => subnet.id }
     private = { for k, subnet in aws_subnet.private : k => subnet.id }
   }
+}
+
+output "jenkins_controller_instance_id" {
+  description = "Private controller instance ID for Systems Manager port forwarding. Null unless enabled."
+  value       = try(aws_instance.jenkins_controller[0].id, null)
+}
+
+output "jenkins_controller_private_ip" {
+  description = "Private controller address used by its private inbound agent. Null unless enabled."
+  value       = try(aws_instance.jenkins_controller[0].private_ip, null)
+}
+
+output "jenkins_agent_instance_id" {
+  description = "Private build agent instance ID. Null unless enabled."
+  value       = try(aws_instance.jenkins_agent[0].id, null)
 }

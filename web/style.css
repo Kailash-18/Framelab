@@ -4,7 +4,8 @@ header{display:flex;align-items:center;gap:24px;padding:20px 6%;border-bottom:1p
 strong{font-size:21px; margin-right:auto}main{width:min(1120px,89%);margin:4vh auto}
 small{font:600 12px/1.5 monospace;letter-spacing:1.5px;color:#6be4c3}
 h1{font-size:clamp(30px,4vw,46px);margin:6px 0 24px;letter-spacing:-1.5px}
-form{max-width:430px;margin:10vh auto}
+form{max-width:470px;margin:10vh auto}
+form h1{font-size:clamp(26px,5vw,40px)}
 label,input,select,button{display:block;font:inherit}
 input,select,button{border:1px solid #385166;border-radius:8px;padding:11px 16px}
 input,select{background:#162839;color:white;width:100%;margin:6px 0 22px}

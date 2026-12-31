@@ -2,6 +2,7 @@ import os
 import time
 from concurrent.futures import ThreadPoolExecutor
 
+import pg_queue
 from core import claim, db, finish, init, log
 
 
@@ -29,6 +30,9 @@ if __name__ == "__main__":
                 if f.done():
                     log("worker_fault")
                     os._exit(1)
-            with db(True) as c:
-                c.execute("INSERT OR REPLACE INTO pulse VALUES(1,?)", (time.time(),))
+            if pg_queue.enabled():
+                pg_queue.heartbeat()
+            else:
+                with db(True) as c:
+                    c.execute("INSERT OR REPLACE INTO pulse VALUES(1,?)", (time.time(),))
             time.sleep(3)

@@ -1,24 +1,45 @@
 # Keep disabled until the account and all chargeable resources have been reviewed.
 enable_deployment = false
+allow_teardown = true
 account_id        = ""
 name              = "framelab"
 region            = "ap-south-1"
 zones             = ["ap-south-1a", "ap-south-1b"]
 vpc_cidr          = "10.42.0.0/16"
 
-# The first zone holds the encrypted state disk. Keep the order stable.
+enable_ha = true
+max_hosts = 3
+queue_scaling = true
 instance_type = "t3.small"
-state_gib     = 12
 app_ami       = ""
 
 hostname        = "studio.example.com"
 certificate_arn = ""
+trusted_proxy_cidrs = []
 allowed_https   = []
-release_bucket  = ""
-release_sha256  = ""
 
-enable_nat     = false
+# Required for private ECR pulls when enabling deployment.
+enable_nat     = true
 enable_bastion = false
 bastion_ami    = ""
 admin_cidr     = ""
 ssh_key_name   = ""
+
+# Optional Jenkins controller and private build agent. Enabling this requires NAT.
+enable_jenkins                 = false
+jenkins_controller_type        = "t3.small"
+jenkins_agent_type             = "t3.small"
+jenkins_agent_parameter_name   = "/framelab/jenkins/agent-secret"
+app_digest = ""
+edge_digest = ""
+controller_digest = ""
+agent_digest = ""
+python_digest = ""
+terraform_digest = ""
+
+agent_kms_key_arn = ""
+
+jenkins_agent_ami = ""
+
+# Local database image for Jenkins smoke builds only
+postgres_digest = ""

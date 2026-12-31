@@ -22,6 +22,8 @@ def lab(slots=4):
         env = dict(os.environ, DB=str(Path(tmp) / "lab.db"), SLOTS=str(slots))
         for key in ("SIGNING_KEY", "LUNA_PASSWORD", "RIVER_PASSWORD", "OPS_PASSWORD"):
             env[key] = secrets.token_hex(32)
+        env.pop("FRAMELAB_PG_DSN", None)
+        env.pop("PGHOST", None)
         children = []
         with open(Path(tmp) / "lab.log", "w") as log:
 

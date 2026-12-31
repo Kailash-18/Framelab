@@ -15,7 +15,7 @@
   ],
   "http_ratelimit": [
     {
-      "description": "Limit bursts to the demo catalog",
+      "description": "Limit bursts to the sample catalog",
       "action": "block",
       "expression": "(http.host eq \"studio.example.com\" and http.request.uri.path eq \"/api/examples\")",
       "ratelimit": {

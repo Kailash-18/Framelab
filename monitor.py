@@ -1,4 +1,5 @@
 import math
+import os
 import time
 from collections import Counter, deque
 from threading import Lock
@@ -7,6 +8,7 @@ from prometheus_client import Counter as Metric
 from prometheus_client import Gauge, Histogram, generate_latest
 
 from core import db
+import pg_queue
 
 requests = Metric("studio_requests", "HTTP responses", ["status"])
 latency = Histogram("studio_seconds", "Request time")
@@ -27,17 +29,23 @@ def record(status, ms):
 
 def overview(config_ok):
     now = time.time()
-    with db() as c:
-        states = Counter(
-            dict(c.execute("SELECT state,count(*) FROM jobs GROUP BY state"))
-        )
-        last = c.execute("SELECT max(seen) FROM pulse").fetchone()[0]
+    if pg_queue.enabled():
+        states = Counter(pg_queue.stats())
+        active = pg_queue.active_workers()
+        up = active >= max(1, int(os.getenv("EXPECTED_WORKERS", "1")))
+    else:
+        with db() as c:
+            states = Counter(
+                dict(c.execute("SELECT state,count(*) FROM jobs GROUP BY state"))
+            )
+            last = c.execute("SELECT max(seen) FROM pulse").fetchone()[0]
+        up = bool(last and now - last < 15)
+        active = int(up)
     with lock:
         sample = [item for item in history if item[0] > now - 60]
     codes = Counter(code for _, code, _ in sample)
     times = sorted(t for _, _, t in sample)
     n = len(times)
-    up = bool(last and now - last < 15)
     failed = states["failed"] / max(1, states["done"] + states["failed"])
     errors = sum(v for k, v in codes.items() if k >= 500)
     alerts = []
@@ -67,6 +75,7 @@ def overview(config_ok):
         running=states["running"],
         done=states["done"],
         failed=round(failed * 100, 1),
+        active_workers=active,
         worker="Online" if up else "Offline",
         alerts=alerts,
         codes=dict(codes),

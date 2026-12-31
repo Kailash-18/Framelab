@@ -33,7 +33,10 @@ def audit():
             luna = auth("luna")
             river = auth("river")
             ops = auth("ops")
-            result = {"public_metrics": c.get("/metrics").status_code}
+            result = {
+                "scope": "Local SQLite through FastAPI TestClient; PostgreSQL, proxy and edge not exercised",
+                "public_metrics": c.get("/metrics").status_code,
+            }
             result["denied_ops"] = [
                 c.get("/api/ops", headers=luna).status_code for _ in range(5)
             ]

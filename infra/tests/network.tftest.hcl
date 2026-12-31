@@ -10,28 +10,29 @@ variables {
   hostname          = "studio.example.com"
   allowed_https     = ["192.0.2.8/32"]
   certificate_arn   = "arn:aws:acm:ap-south-1:123456789012:certificate/12345678-1234-1234-1234-123456789abc"
-  release_bucket    = "framelab-fixture-example"
-  release_sha256    = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  enable_nat        = true
+  edge_digest       = "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  app_digest        = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 }
 
-run "private_by_default" {
+run "private_app_with_nat" {
   command = plan
 
   assert {
     condition = (
       length(aws_subnet.public) == 2 && length(aws_subnet.private) == 2 &&
       alltrue([for subnet in aws_subnet.private : !subnet.map_public_ip_on_launch]) &&
-      !aws_instance.app.associate_public_ip_address &&
-      length(aws_nat_gateway.main) == 0 && length(aws_route.egress) == 0 &&
+      !one(aws_launch_template.app.network_interfaces).associate_public_ip_address && aws_autoscaling_group.app.min_size == 1 && aws_autoscaling_group.app.max_size == 3 && !aws_db_instance.ledger.multi_az && aws_db_instance.ledger.deletion_protection && !aws_db_instance.ledger.skip_final_snapshot &&
+      length(aws_nat_gateway.main) == 1 && length(aws_route.egress) == 1 &&
       length(aws_instance.bastion) == 0 && length(aws_vpc_security_group_ingress_rule.ssh) == 0
     )
-    error_message = "The base profile must not expose SSH, public app addresses or a NAT path."
+    error_message = "The base profile must not expose SSH or public app addresses."
   }
 
   assert {
     condition = (
-      aws_instance.app.metadata_options[0].http_tokens == "required" &&
-      aws_ebs_volume.data.encrypted && aws_instance.app.root_block_device[0].encrypted &&
+      aws_launch_template.app.metadata_options[0].http_tokens == "required" &&
+      aws_db_instance.ledger.storage_encrypted && one(aws_launch_template.app.block_device_mappings).ebs[0].encrypted &&
       aws_lb_listener.tls.protocol == "HTTPS" &&
       aws_lb_listener.tls.default_action[0].type == "fixed-response" &&
       aws_vpc_security_group_ingress_rule.from_alb.from_port == 8080
@@ -85,4 +86,26 @@ run "reject_unapproved_deploy" {
     enable_deployment = false
   }
   expect_failures = [terraform_data.guard]
+}
+
+run "two_zone_ha" {
+  command = plan
+  variables {
+    enable_ha       = true
+    allow_teardown = true
+    queue_scaling   = true
+    max_hosts       = 2
+  }
+  assert {
+    condition = (
+      !aws_db_instance.ledger.deletion_protection && aws_db_instance.ledger.skip_final_snapshot && aws_db_instance.ledger.delete_automated_backups &&
+      length(aws_autoscaling_policy.jobs) == 1 &&
+      aws_autoscaling_group.app.min_size == 2 && aws_autoscaling_group.app.max_size == 2 &&
+      aws_autoscaling_group.app.health_check_type == "ELB" &&
+      aws_db_instance.ledger.multi_az && !aws_db_instance.ledger.publicly_accessible &&
+      length(aws_nat_gateway.main) == 2 && length(aws_route_table.private) == 2 &&
+      length(aws_route.egress) == 2
+    )
+    error_message = "HA requires two minimum hosts, independent egress and private Multi-AZ RDS."
+  }
 }

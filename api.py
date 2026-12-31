@@ -1,6 +1,7 @@
 import asyncio
 import contextlib
 import json
+import os
 import secrets
 import time
 import uuid
@@ -13,6 +14,7 @@ from pydantic import BaseModel, Field
 import access
 import core
 import monitor
+import pg_queue
 
 web = Path(__file__).parent / "web"
 limits = access.Window()
@@ -26,6 +28,8 @@ def target_ok():
 
 
 def reconcile():
+    if pg_queue.enabled():
+        return  # PostgreSQL recovery runs under the worker role.
     with core.db(True) as c:
         core.reap(c, time.time())
 
@@ -68,11 +72,13 @@ async def audit(request: Request, call_next):
     request.state.rid = rid
     path = request.url.path
     ip = request.client.host
+    # Compose delegates address-based limits to its sole public ingress.
+    direct = os.getenv("FRAMELAB_EDGE_LIMITS") != "1"
     if request.method not in {"GET", "POST"} or ".." in path or len(path) > 120:
         response = Response(status_code=403)
-    elif path == "/api/login" and not limits.allow(("login", ip), 10):
+    elif direct and path == "/api/login" and not limits.allow(("login", ip), 10):
         response = Response(status_code=429)
-    elif path == "/" and not limits.allow(("page", ip), 30):
+    elif direct and path == "/" and not limits.allow(("page", ip), 30):
         response = Response(status_code=429)
     else:
         try:
@@ -111,8 +117,11 @@ def static(name: str):
 
 @app.get("/health")
 def health():
-    with core.db() as c:
-        c.execute("SELECT count(*) FROM pulse").fetchone()
+    if pg_queue.enabled():
+        pg_queue.ping()
+    else:
+        with core.db() as c:
+            c.execute("SELECT count(*) FROM pulse").fetchone()
     if not target_ok():
         raise HTTPException(503)
     return {"ok": True}
@@ -144,6 +153,8 @@ def dashboard(user=Depends(access.identity)):
 
 @app.get("/api/me")
 def account(user=Depends(access.identity)):
+    if pg_queue.enabled():
+        return pg_queue.account(user)
     with core.db() as c:
         return {
             "available": core.balance(c, user),
@@ -195,7 +206,7 @@ def examples(request: Request, user=Depends(access.identity)):
             valid = (
                 decoded["sub"] == user
                 and time.time() >= decoded["ready"]
-                and limits.allow(("ticket", ticket), 1)
+                and limits.allow(("ticket", decoded["id"]), 1)
             )
         except jwt.InvalidTokenError:
             valid = False

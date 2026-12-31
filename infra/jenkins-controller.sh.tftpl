@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+
+systemctl enable --now docker
+systemctl enable --now amazon-ssm-agent
+install -d -o 1000 -g 1000 -m 0700 /var/lib/jenkins
+
+# Keep Jenkins state on the encrypted root disk for this lab profile.
+# The instance has no public address; use Systems Manager port forwarding.
+DOCKER_CONFIG=$(mktemp -d)
+export DOCKER_CONFIG
+trap 'rm -rf -- "$${DOCKER_CONFIG:?}"' EXIT
+for attempt in {1..12}; do
+  if aws ecr get-login-password --region '${region}' | docker login --username AWS --password-stdin '${registry}'; then
+    break
+  fi
+  sleep 5
+done
+docker pull '${image}'
+docker rm -f framelab-jenkins 2>/dev/null || true
+docker run --detach \
+  --name framelab-jenkins \
+  --restart unless-stopped \
+  --publish 127.0.0.1:8080:8080 \
+  --env JENKINS_SLAVE_AGENT_PORT=50000 \
+  --publish 50000:50000 \
+  --volume /var/lib/jenkins:/var/jenkins_home \
+  '${image}' \
+  --httpPort=8080

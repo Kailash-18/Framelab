@@ -1,16 +1,14 @@
-# The host loads both images from a verified archive before Compose starts.
 services:
   edge:
     pull_policy: never
   api:
-    pull_policy: never
+    environment: &tls
+      PGSSLMODE: verify-full
+      PGSSLROOTCERT: /run/secrets/rds_ca
+    secrets: [rds_ca]
   worker:
-    pull_policy: never
-
-volumes:
-  state:
-    driver: local
-    driver_opts:
-      type: none
-      o: bind
-      device: /srv/framelab/data
+    environment: *tls
+    secrets: [rds_ca]
+secrets:
+  rds_ca:
+    file: ./rds-ca.pem

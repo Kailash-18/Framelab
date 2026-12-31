@@ -1,6 +1,7 @@
 *
 !requirements.txt
 !core.py
+!pg_queue.py
 !api.py
 !monitor.py
 !access.py

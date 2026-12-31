@@ -32,7 +32,7 @@ variable "vpc_cidr" {
 }
 
 variable "app_ami" {
-  description = "Trusted Linux AMI with Docker, Compose v2, AWS CLI, curl, Python 3 and cloud-init."
+  description = "Trusted Linux AMI with Docker, Compose v2, AWS CLI, SSM Agent, curl, Python 3 and cloud-init."
   type        = string
   default     = ""
 }
@@ -50,6 +50,30 @@ variable "enable_nat" {
 variable "enable_bastion" {
   type    = bool
   default = false
+}
+
+variable "enable_jenkins" {
+  description = "Create a private Jenkins controller and one private inbound build agent. Requires NAT for SSM and build downloads."
+  type        = bool
+  default     = false
+}
+
+variable "jenkins_controller_type" {
+  description = "EC2 size for the Jenkins controller. A small instance is suitable only for a short lab."
+  type        = string
+  default     = "t3.small"
+}
+
+variable "jenkins_agent_type" {
+  description = "EC2 size for the Jenkins build agent."
+  type        = string
+  default     = "t3.small"
+}
+
+variable "jenkins_agent_parameter_name" {
+  description = "Existing SSM SecureString name holding the Jenkins inbound-agent secret. Never put the secret in Terraform."
+  type        = string
+  default     = "/framelab/jenkins/agent-secret"
 }
 
 variable "bastion_ami" {
@@ -85,25 +109,23 @@ variable "certificate_arn" {
   default     = ""
 }
 
-variable "release_bucket" {
-  description = "Private, same-region S3 bucket, using SSE-S3. No credentials here."
-  type        = string
-  default     = ""
+variable "enable_ha" {
+  description = "Paid profile with two minimum hosts, independent NAT routes and Multi-AZ RDS."
+  type        = bool
+  default     = false
 }
 
-variable "release_sha256" {
-  description = "SHA-256 of the reviewed release tarball, including prebuilt images."
-  type        = string
-  default     = ""
-}
-
-variable "state_gib" {
+variable "max_hosts" {
   type    = number
-  default = 12
+  default = 3
   validation {
-    condition     = floor(var.state_gib) == var.state_gib && var.state_gib >= 4 && var.state_gib <= 100
-    error_message = "Choose 4â€“100 GiB."
+    condition     = contains([2, 3], var.max_hosts)
+    error_message = "Choose 2 or 3 hosts."
   }
+}
+
+locals {
+  minimum_hosts = var.enable_ha ? 2 : 1
 }
 
 variable "account_id" {
@@ -113,7 +135,7 @@ variable "account_id" {
 }
 
 variable "zones" {
-  description = "Two distinct availability zones in the chosen region. Index zero holds persistent data."
+  description = "Two distinct availability zones in the chosen region."
   type        = list(string)
   default     = ["ap-south-1a", "ap-south-1b"]
   validation {
@@ -132,4 +154,67 @@ variable "hostname" {
     ]))
     error_message = "Use a lowercase DNS name without a wildcard, scheme or port."
   }
+}
+
+variable "app_digest" {
+  type    = string
+  default = ""
+}
+
+variable "postgres_digest" {
+  type    = string
+  default = ""
+}
+
+variable "edge_digest" {
+  type    = string
+  default = ""
+}
+
+variable "controller_digest" {
+  type    = string
+  default = ""
+}
+
+variable "agent_digest" {
+  type    = string
+  default = ""
+}
+
+variable "python_digest" {
+  type    = string
+  default = ""
+}
+
+variable "terraform_digest" {
+  type    = string
+  default = ""
+}
+
+variable "trusted_proxy_cidrs" {
+  description = "Only reviewed reverse proxy ranges from allowed_https. Never add ordinary clients."
+  type        = set(string)
+  default     = []
+}
+
+variable "agent_kms_key_arn" {
+  type        = string
+  description = "Optional customer managed key for the Jenkins enrollment SecureString."
+  default     = ""
+  validation {
+    condition     = var.agent_kms_key_arn == "" || can(regex("^arn:aws:kms:[a-z0-9-]+:[0-9]{12}:key/[a-f0-9-]+$", var.agent_kms_key_arn))
+    error_message = "Provide a KMS key ARN or leave empty for aws/ssm."
+  }
+}
+
+variable "jenkins_agent_ami" {
+  description = "Dedicated systemd host with Docker Engine, rootless extras, uidmap and subordinate ID allocation."
+  type        = string
+  default     = ""
+}
+
+variable "queue_scaling" {
+  description = "Publish a billable CloudWatch metric for queue-based scaling."
+  type        = bool
+  default     = false
 }

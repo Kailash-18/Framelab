@@ -43,48 +43,32 @@ resource "aws_route_table_association" "public" {
 }
 
 resource "aws_route_table" "private" {
+  count  = local.minimum_hosts
   vpc_id = aws_vpc.main.id
 }
 
 resource "aws_route_table_association" "private" {
   for_each       = aws_subnet.private
   subnet_id      = each.value.id
-  route_table_id = aws_route_table.private.id
+  route_table_id = aws_route_table.private[var.enable_ha ? tonumber(each.key) : 0].id
 }
 
 resource "aws_eip" "nat" {
   depends_on = [terraform_data.guard]
-  count      = var.enable_nat ? 1 : 0
+  count      = var.enable_nat ? local.minimum_hosts : 0
   domain     = "vpc"
 }
 
 resource "aws_nat_gateway" "main" {
-  count         = var.enable_nat ? 1 : 0
-  allocation_id = aws_eip.nat[0].id
-  subnet_id     = aws_subnet.public["0"].id
+  count         = var.enable_nat ? local.minimum_hosts : 0
+  allocation_id = aws_eip.nat[count.index].id
+  subnet_id     = aws_subnet.public[tostring(count.index)].id
   depends_on    = [aws_internet_gateway.main]
 }
 
 resource "aws_route" "egress" {
-  count                  = var.enable_nat ? 1 : 0
-  route_table_id         = aws_route_table.private.id
+  count                  = var.enable_nat ? local.minimum_hosts : 0
+  route_table_id         = aws_route_table.private[count.index].id
   destination_cidr_block = "0.0.0.0/0"
-  nat_gateway_id         = aws_nat_gateway.main[0].id
-}
-
-resource "aws_vpc_endpoint" "s3" {
-  vpc_id          = aws_vpc.main.id
-  service_name    = "com.amazonaws.${var.region}.s3"
-  route_table_ids = [aws_route_table.private.id]
-  policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [{
-      Effect   = "Allow", Principal = "*", Action = "s3:GetObject"
-      Resource = local.release_arn
-      Condition = {
-        ArnEquals = { "aws:PrincipalArn" = aws_iam_role.app.arn }
-        Bool      = { "aws:SecureTransport" = "true" }
-      }
-    }]
-  })
+  nat_gateway_id         = aws_nat_gateway.main[count.index].id
 }

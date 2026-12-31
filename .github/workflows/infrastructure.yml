@@ -24,6 +24,12 @@ jobs:
         with:
           terraform_version: 1.14.8
           terraform_wrapper: false
+      - name: Validate ECR repositories
+        working-directory: registry
+        run: |
+          terraform fmt -check -recursive
+          terraform init -backend=false
+          terraform validate
       - name: Validate modules and plan against mock AWS
         working-directory: infra
         run: |
@@ -33,19 +39,20 @@ jobs:
           terraform test -no-color
       - name: Check the release scripts and edge policy syntax
         run: |
-          for file in scripts/*.sh infra/boot.sh.tftpl; do bash -n "$file"; done
+          for file in scripts/*.sh infra/*.sh.tftpl; do bash -n "$file"; done
           jq -e '(.http_request_firewall_custom | length) >= 2 and (.http_ratelimit | length) > 0' edge/cloudflare.json
       - name: Verify each effective Compose configuration
         run: |
           python3 bootstrap.py
           for profile in local ci aws; do
             args=(-f compose.yaml)
+            if [[ "$profile" != aws ]]; then args+=(-f compose.override.yaml); fi
             if [[ "$profile" != local ]]; then args+=(-f "compose.$profile.yaml"); fi
-            docker compose "${args[@]}" config --format json | jq -e '
+            docker compose "${args[@]}" config --format json | jq -e --arg profile "$profile" '
               .services as $s |
               ($s.api.image == $s.worker.image) and
-              ($s.worker.network_mode == "none") and
-              (($s.worker.environment | keys) == ["SLOTS"]) and
+              (($s.postgres != null) == ($profile != "aws")) and
+              (($s.postgres.ports // []) | length == 0) and
               (($s.api.ports // []) | length == 0) and (($s.worker.ports // []) | length == 0) and
               ($s.edge.ports | length == 1) and
               ($s.edge.ports[0].host_ip == "127.0.0.1") and

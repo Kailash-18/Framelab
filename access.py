@@ -7,6 +7,7 @@ from threading import Lock
 import jwt
 from fastapi import HTTPException, Request
 
+
 KEY = os.environ["SIGNING_KEY"]
 if (
     len(KEY) < 32

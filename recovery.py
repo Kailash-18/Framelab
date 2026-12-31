@@ -57,6 +57,10 @@ def run():
         wait_for("running", 1, 10)
         denied = client.get(path, headers=other).status_code
         assert denied == 404
+        # Start the standby while the original worker still owns the lease.
+        standby = spawn("worker.py")
+        time.sleep(2)
+        assert standby.poll() is None and worker.poll() is None
         worker.kill()
         worker.wait(timeout=5)
         held = account()
@@ -65,17 +69,18 @@ def run():
         with conn:
             conn.execute("UPDATE jobs SET lease=0 WHERE id=?", (ids[0],))
         conn.close()
-        spawn("worker.py")
         wait_for("running", 2, 10)
         wait_for("done", 2, 45)
         assert submit(9) == ids[0]
         final = account()
         assert final == {"available": 2, "charged": 1}
         return dict(
+            backend="SQLite isolated lab; PostgreSQL/RDS not exercised",
             concurrent_requests=len(ids),
             unique_jobs=len(set(ids)),
             foreign_status=denied,
             worker_killed=True,
+            standby_started_before_crash=True,
             lease="advanced manually in isolated fixture",
             attempts=2,
             after_crash=held,

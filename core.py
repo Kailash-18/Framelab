@@ -1,4 +1,4 @@
-"""SQLite is the queue. A row in queued/running state is a hold."""
+"""SQLite is the local fallback. A row in queued/running state is a hold."""
 
 import contextlib
 import json
@@ -6,6 +6,9 @@ import os
 import sqlite3
 import time
 import uuid
+
+
+import pg_queue
 
 
 def log(event, **fields):
@@ -26,6 +29,8 @@ def db(write=False):
 
 
 def init():
+    if pg_queue.enabled():
+        return pg_queue.ping()
     with db() as c:
         c.execute("PRAGMA journal_mode=WAL")
         c.executescript("""
@@ -53,6 +58,8 @@ def balance(c, owner):
 
 
 def enqueue(owner, key):
+    if pg_queue.enabled():
+        return pg_queue.enqueue(owner, key)
     with db(True) as c:
         old = c.execute(
             "SELECT id FROM jobs WHERE owner=? AND nonce=?", (owner, key)
@@ -82,6 +89,8 @@ def reap(c, now):
 
 
 def claim():
+    if pg_queue.enabled():
+        return pg_queue.claim()
     now = time.time()
     with db(True) as c:
         reap(c, now)
@@ -99,6 +108,8 @@ def claim():
 
 
 def finish(jid, n, ok):
+    if pg_queue.enabled():
+        return pg_queue.finish(jid, n, ok)
     with db(True) as c:
         state = "done" if ok else ("failed" if n >= 3 else "queued")
         changed = c.execute(
@@ -117,6 +128,8 @@ def finish(jid, n, ok):
 
 def read_job(owner, jid):
     """Deny base table reads outside the scoped view on this connection."""
+    if pg_queue.enabled():
+        return pg_queue.read_job(owner, jid)
     with db() as c:
         c.create_function("current_owner", 0, lambda: owner)
         c.execute(

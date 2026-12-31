@@ -39,7 +39,7 @@ jobs:
         run: |
           python -m pip install pip-audit bandit
           pip-audit -r requirements-test.txt
-          bandit -ll -ii api.py core.py monitor.py access.py worker.py
+          bandit -ll -ii api.py core.py pg_queue.py monitor.py access.py worker.py
 
   infrastructure:
     uses: ./.github/workflows/infrastructure.yml

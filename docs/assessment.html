@@ -5,14 +5,14 @@
 body{font:16px/1.45 system-ui;color:#183444;background:#f2f5f6;max-width:1120px;margin:4% auto;padding:0 3%}small{letter-spacing:2px;font-weight:bold;color:#057368}h1{margin:6px 0;font-size:38px}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(275px,1fr));gap:16px;margin:28px 0}article{padding:20px;background:white;border-top:5px solid #09796c;border-radius:5px;break-inside:avoid}h2{margin:8px 0;font-size:20px}b{display:block;font-size:25px}p{margin:8px 0 14px}.medium{border-color:#cc8a27}.high{border-color:#bf4942}a{color:#04675b}footer{font-size:14px}@media print{body{margin:0;font-size:12px}main{grid-template-columns:repeat(3,1fr)}}
 </style></head><body>
 <small>FRAMELAB / LOCAL ASSESSMENT</small><h1>What can a browser access?</h1>
-<p>Evidence from synthetic users on the API before the final security changes. F01 and F02 still need a retest.</p>
+<p>Local API checks with Kailash, Kishore and Operations. The retest used SQLite.</p>
 <main>
-<article class="high"><small>F02 / HIGH / PENDING</small><h2>Operator activity</h2><b>5 denials • no alert</b><p>Repeated forbidden requests were missing from the monitoring window.</p>Count denied operator requests. Expect a firing alert on the fifth denial.</article>
-<article class="medium"><small>F01 / MEDIUM / PENDING</small><h2>Metrics disclosure</h2><b>HTTP 200</b><p>Anonymous readers could inspect workload and timing.</p>Restrict access to ops and deny the edge route. Expect 401 directly and 404 at Nginx.</article>
-<article><small>OBSERVED / JOB ACCESS</small><h2>Cross-account reads</h2><b>200 → 404</b><p>The owner could read the job. The other account received the same response as for a missing record.</p>Signed identity and a scoped database view limit access.</article>
-<article><small>OBSERVED / BILLING</small><h2>Duplicate requests</h2><b>8 requests • 1 charge</b><p>One worker was killed. The test advanced its lease. A replacement completed the job.</p>The unique ledger entry prevented a second debit.</article>
+<article><small>F02 / LOCAL RETEST</small><h2>Operator activity</h2><b>Alert after five denials</b><p>Operations saw an alert after the API rejected five requests from Kailash to open the dashboard.</p></article>
+<article><small>F01 / LOCAL RETEST</small><h2>Metrics access</h2><b>HTTP 401</b><p>The API now rejects anonymous requests. The Nginx rule still needs a live check.</p></article>
+<article><small>JOB ACCESS</small><h2>Cross-account reads</h2><b>200 and 404</b><p>Kailash could read his job. Kishore received the same response as for a missing job.</p></article>
+<article><small>OBSERVED / BILLING</small><h2>Duplicate requests</h2><b>8 requests • 1 charge</b><p>One worker was killed. The test advanced its lease. The second worker completed the job.</p>The unique ledger entry prevented a second debit.</article>
 <article><small>OBSERVED / CATALOG</small><h2>Automated collection</h2><b>10 of 15 limited</b><p>Five requests succeeded before repeated catalog calls returned 429.</p>Per-account limits and a delay ticket slow bulk access. Slow copying remains possible.</article>
 <article class="medium"><small>F03 / MEDIUM / OPEN</small><h2>Database exposure</h2><b>1 shared volume</b><p>A browser could not fetch the database. A compromised trusted process could still read the file.</p>Move to distinct database roles before scaling across hosts.</article>
 </main>
-<footer>Evidence &nbsp; <a href="../evidence/security-before.json">Security baseline</a> · <a href="../evidence/recovery.json">Recovery exercise</a> · <a href="security.md">Findings register</a></footer>
+<footer>Evidence &nbsp; <a href="../evidence/security-before.json">Security baseline</a> | <a href="../evidence/security-after.json">Local retest</a> · <a href="../evidence/recovery.json">Recovery exercise</a> · <a href="security.md">Findings register</a></footer>
 </body></html>

@@ -7,7 +7,15 @@ async function api(path, options = {}) {
   const headers = new Headers(options.headers);
   if (token) headers.set("Authorization", "Bearer " + token);
   const res = await fetch(base + path, { ...options, headers, signal: AbortSignal.timeout(8000) });
-  if (!res.ok) throw new Error("HTTP " + res.status + (res.status === 409 ? " · No free credits" : " · Request failed"));
+  if (!res.ok) {
+    const messages = {
+      401: token ? "Your session expired. Sign in again." : "Check your account and password.",
+      403: "This account doesn't have access.",
+      409: "You have no credits available.",
+      429: "Too many requests. Please wait a moment and try again."
+    };
+    throw new Error(messages[res.status] || "Request failed (HTTP " + res.status + ").");
+  }
   return res.json();
 }
 
@@ -34,8 +42,8 @@ async function dashboard() {
   try {
     const m = await api("/ops");
     el("message").textContent = "";
-    el("clock").textContent = "LIVE / " + new Date().toISOString() + " / 3 S REFRESH";
-    cards("metrics", {"Requests / s":m.rps,"Server errors":m.error+"%","p95 response":m.p95+" ms",
+    el("clock").textContent = "Updated " + new Date().toLocaleTimeString() + " � Refreshes every 3 seconds";
+    cards("metrics", {"Requests per second":m.rps,"Server errors":m.error+"%","p95 response":m.p95+" ms",
       "Worker":m.worker,"Queued":m.queued,"Running":m.running,"Completed":m.done,"Failed":m.failed+"%"});
     el("codes").replaceChildren(...Object.entries(m.codes).map(([code, count]) => {
       const row = node("div", code);
@@ -46,13 +54,13 @@ async function dashboard() {
       return row;
     }));
     el("alerts").replaceChildren(...m.alerts.map(text => {
-      const line = node("div", "FIRING · " + text);
+      const line = node("div", text);
       line.className = "alarm";
       return line;
     }));
     if (!m.alerts.length) el("alerts").textContent = "No active alerts";
   } catch (e) {
-    el("clock").textContent = "STALE / CHECK CONNECTION";
+    el("clock").textContent = "Updates paused. Checking connection�";
     error(e);
   }
   setTimeout(dashboard, 3000);
@@ -69,6 +77,7 @@ el("login").onsubmit = async event => {
     const result = await api("/login", {method:"POST",headers:{"Content-Type":"application/json"},
       body:JSON.stringify({name,password:el("password").value})});
     token = result.token;
+    el("account").textContent = el("name").selectedOptions[0].textContent;
     el("password").value = "";
     el("message").textContent = "";
     el("login").hidden = true;
@@ -89,7 +98,7 @@ el("generate").onclick = async () => {
     await credits();
     while (true) {
       const job = await api("/jobs/" + id);
-      el("job").textContent = id + " · " + job.state + " · attempt " + job.attempt;
+      el("job").textContent = `Job ID: ${id}\nStatus: ${job.state}   Attempt: ${job.attempt}`;
       if (["done","failed"].includes(job.state)) break;
       await wait(2000);
     }
@@ -98,6 +107,6 @@ el("generate").onclick = async () => {
   } catch (e) { error(e); }
   finally {
     button.disabled = false;
-    button.textContent = pendingKey ? "Retry same request" : "Generate video";
+    button.textContent = pendingKey ? "Retry this job" : "Generate video";
   }
 };

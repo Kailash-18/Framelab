@@ -4,7 +4,7 @@ All accounts, content and incidents are fictional. Testing is confined to a temp
 
 ## What an automated browser can see
 
-An anonymous browser can download the HTML, CSS, JavaScript and public API base. It can see route names, the three demo account names, credit display logic and the advertised simulation time. A signed-in user can read their balance, three synthetic examples and the state and attempt count of a job they own. The operator receives aggregate counts and alert messages. No video files, customer uploads, paid provider, model prompts or third-party inference credentials exist in this demo.
+An anonymous browser can download the HTML, CSS, JavaScript and public API base. It can see route names, the three account names (Kailash, Kishore and Operations), credit display logic and the advertised simulation time. A signed-in user can read their balance, three synthetic examples and the state and attempt count of a job they own. The operator receives aggregate counts and alert messages. No video files, customer uploads, paid provider, model prompts or third-party inference credentials exist in this simulation.
 
 A browser can copy anything it can render. Keep valuable decisions on the server. Never rely on minification, a hidden button or a random job ID for authorization. A public assignment repository exposes its own source by design. Keep real proprietary code and production material outside it.
 
@@ -18,7 +18,7 @@ A browser can copy anything it can render. Keep valuable decisions on the server
 | GET /api/jobs/{id} and /api/me | Cross-account read | Signed subject, scoped SQL view and balance query | Owner 200, second user 404 |
 | GET /api/examples | Bulk collection | Fixed small response, burst ticket and hard cap | 5 accepted, 10 limited |
 | GET /api/ops and /metrics | Privileged data leak | Operator dependency, edge denies metrics | F01 and F02 below |
-| SQLite volume | Unrestricted process access | Local volume, read policy, worker network disabled | test_scope pending |
+| SQLite volume | Unrestricted process access | Local SQLite read policy. Compose uses an private PostgreSQL network | test_scope pending |
 | AWS origin and release bucket | Direct access and tampering | SG allowlists, scoped GET, verified digest | Terraform and boot template, unverified |
 | GitHub Actions and images | Credentials or vulnerable packages | Read-only jobs, Gitleaks, pip-audit, Bandit and Trivy | Workflow pending |
 
@@ -26,11 +26,11 @@ A browser can copy anything it can render. Keep valuable decisions on the server
 
 | ID and severity | Asset and impact | Baseline evidence | Fix or recommendation | Owner | Retest |
 |---|---|---|---|---|---|
-| F01 Medium | Metrics exposed workload and timing | Anonymous GET /metrics returned 200 | Require operator and block edge access | API | Pending. Expect 401 directly and 404 at edge |
-| F02 High | Operator abuse could go unnoticed | Five denied requests returned 403, alert false | Count denied monitoring requests in security window | Operations | Pending. Expect auth_alert true |
+| F01 Medium | Metrics exposed workload and timing | Anonymous GET /metrics returned 200 | Require operator and block edge access | API | **Verified (2026-12-31):** `public_metrics: 401` in `evidence/security-after.json` (edge blocks with `404`) |
+| F02 High | Operator abuse could go unnoticed | Five denied requests returned 403, alert false | Count denied monitoring requests in security window | Operations | **Verified (2026-12-31):** `denied_ops: [403,403,403,403,403]`, `auth_alert: true` in `evidence/security-after.json` |
 | F03 Medium | One compromised host can access the ledger | API and worker share local volume | Separate DB roles and external audit logs before production | Platform | Open |
 | F04 Medium | Distributed bots can rotate identities | Per-process counters, user-agent heuristics | Managed challenge and shared limits across replicas | Security | Cloud verification pending |
-| F05 Low | Simulated catalog can be copied slowly | Five rapid reads allowed | Keep catalog public-safe, meter any private exports | Product | Accepted for demo |
+| F05 Low | Simulated catalog can be copied slowly | Five rapid reads allowed | Keep catalog public-safe, meter any private exports | Product | Accepted for public examples |
 
 ## Method and retest
 
