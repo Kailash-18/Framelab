@@ -17,7 +17,7 @@ from pathlib import Path
 import httpx
 import jwt
 
-from lab import lab
+from tests.lab import lab
 
 
 def identities(env):

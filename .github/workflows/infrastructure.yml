@@ -30,6 +30,7 @@ jobs:
           terraform fmt -check -recursive
           terraform init -backend=false
           terraform validate
+          terraform test -no-color
       - name: Validate modules and plan against mock AWS
         working-directory: infra
         run: |

@@ -1,78 +1,19 @@
-# Architecture & Trust-Boundary Diagrams
+# How a job runs
 
-Editable Mermaid source for both required visuals. High-resolution vector exports are saved in [diagrams/](diagrams/).
+The browser sends a request key to `POST /api/generate`. The API checks the session and available credits, reserves a credit and returns HTTP 202 with a job ID. The browser polls the job until it finishes.
 
-Compose runs PostgreSQL locally. AWS uses one private RDS PostgreSQL instance. Queue and ledger are tables in the same database.
+![System architecture](diagrams/system-architecture.svg)
 
-## 1. System Architecture (Part A)
+## Recovery and billing
 
-Vector export: [system-architecture.svg](diagrams/system-architecture.svg)
+The [PostgreSQL queue](../pg_queue.py) serializes reservations per account. A unique account and request key prevent duplicate jobs. Workers use row locks with `SKIP LOCKED` to claim separate jobs. The 30-second simulation runs outside the database transaction.
 
-```mermaid
-flowchart LR
-    U["User / Browser<br/>Web App (JWT session)"]
-    E["Edge Security<br/>Cloudflare WAF + Nginx<br/>Rate limits · TLS · Headers"]
-    A["Application API<br/>FastAPI (non-root 10001)<br/>Auth · Validation · Idempotency"]
-    R[("PostgreSQL jobs and credit holds")]
-    W["Background Worker<br/>Separate container (SLOTS=8)<br/>30s sim · Lease fencing"]
-    D[("SQL Database<br/>db/schema.sql (Postgres/RLS)<br/>Local fallback: SQLite WAL")]
-    O["Observability<br/>Prometheus /metrics · /api/ops<br/>7 Alerts · JSON Logs"]
-    C["CI/CD Security<br/>Gitleaks · pip-audit · Bandit<br/>Trivy + SBOM · Terraform · k6"]
+A worker has 110 seconds to finish. If its lease expires, another worker can retry. The attempt number prevents an old worker from posting a result. Completion and the unique charge commit together. Three failed attempts or a queue wait over 15 minutes release the hold.
 
-    U -->|"HTTPS (GET/POST only)"| E
-    E -->|"internal net :8000"| A
-    A -->|"Transactional enqueue"| R
-    W -->|"Claim / Heartbeat / Finish"| R
-    A -.->|"Same database"| D
-    W -.->|"Same database"| D
-    A -->|"Metrics & JSON events"| O
-    C -.->|"Verify & gate image"| A
-```
+## Deployment boundaries
 
-## 2. Security Architecture & Trust Boundaries (Part B)
+![Trust boundaries](diagrams/security-trust-boundaries.svg)
 
-Vector export: [security-trust-boundaries.svg](diagrams/security-trust-boundaries.svg)
+Local Compose runs Nginx, FastAPI, a worker and PostgreSQL. The AWS profile replaces the local database with private RDS. In HA mode, the load balancer routes traffic to two or three private EC2 hosts across two zones. Each runs one API and one worker with eight slots. Each zone has its own NAT gateway.
 
-```mermaid
-flowchart TB
-    subgraph T0["Boundary 0 — Untrusted Internet"]
-        USER["Browser / AI Agent / Scraper"]
-    end
-
-    subgraph T1["Boundary 1 — Public Edge (DMZ)"]
-        CF["Cloudflare WAF (config)<br/>Bot challenge · Rate rules"]
-        NG["Nginx Reverse Proxy (:8080)<br/>Blocks /metrics, traversal, 8k cap"]
-    end
-
-    subgraph T2["Boundary 2 — Private Internal Network"]
-        API["FastAPI Service (read-only)<br/>JWT HS256 · CSP · Request-ID"]
-        RD[("PostgreSQL roles and RLS")]
-        WK["Worker Pool (read-only)<br/>No public port · UID 10001"]
-    end
-
-    subgraph T3["Boundary 3 — Data & Audit Layer"]
-        DB[("PostgreSQL / RLS Schema<br/>framelab_api · framelab_worker · framelab_readonly")]
-        OBS["Ops Monitor & Logs<br/>ops-only /api/ops · 401/403 & 429 alerts"]
-    end
-
-    USER -->|"HTTPS"| CF --> NG
-    NG -->|"Allowlisted routes only"| API
-    API -->|"Auth + Idempotency + Limits"| RD
-    WK -->|"Lease-fenced claim/finish"| RD
-    API -.->|"Least-privilege SELECT/INSERT"| DB
-    WK -.->|"Scoped UPDATE + charge INSERT"| DB
-    API -->|"Redacted JSON + metrics"| OBS
-```
-
-### Asset → Threat → Control → Evidence Map
-
-| Asset | Threat | Control | Evidence |
-| :--- | :--- | :--- | :--- |
-| `/` & `/assets/*` | Secret / source leak | 4 allowlisted files, no source maps, strict CSP | `evidence/security-after.json` |
-| `/api/login` | Brute force | Per-user CSPRNG secrets, `compare_digest`, 10/min limit | `access.py`, `edge/nginx.conf` |
-| `/api/generate` | Double-charge / replay | Atomic `UNIQUE(owner, nonce)` and transaction | `test_studio.py`, `evidence/recovery.json` |
-| `/api/jobs/{id}` | IDOR / cross-tenant read | Signed JWT owner check + SQL view/authorizer + RLS schema | `owner: 200`, `other: 404` |
-| `/api/examples` | Automated scraping | Burst ticket challenge + per-process rate cap | `api_burst: 5x200 / 10x429` |
-| `/metrics` & `/api/ops` | Telemetry leak / abuse | `ops`-only auth, Nginx `404`, repeated-403 alert | F01 (`401`) & F02 (`auth_alert: true`) |
-| `studio.db` / `.env` | Direct file exfiltration | Stored outside web root, ignored by Git | `/studio.db: 404`, `/.env: 404` |
-| Container & CI pipeline | Vulns / leaked secrets | `read_only`, `cap_drop: ALL`, Gitleaks, Bandit, Trivy | `.github/workflows/*.yml`, `Jenkinsfile` |
+The database holds shared job state. HTTP counters and rate limits are local to each API process. The dashboard cannot provide a fleet-wide view of HTTP traffic. Cloudflare and Jenkins require separate setup.

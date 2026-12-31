@@ -32,8 +32,8 @@ pipeline {
                     python -m pip install --upgrade pip
                     python -m pip install -r requirements-test.txt pip-audit bandit
                     python -m pytest -q
-                    python security.py
-                    python recovery.py
+                    python -m tests.security
+                    python -m tests.recovery
                     pip-audit -r requirements-test.txt
                     bandit -ll -ii api.py core.py pg_queue.py monitor.py access.py worker.py
                 '''
@@ -55,8 +55,8 @@ pipeline {
                             terraform -chdir="$root" fmt -check -recursive
                             terraform -chdir="$root" init -backend=false
                             terraform -chdir="$root" validate
+                            terraform -chdir="$root" test -no-color
                         done
-                        terraform -chdir=infra test -no-color
                     ' < inputs.tar
                 '''
             }
@@ -75,7 +75,7 @@ pipeline {
                         cid=$(docker compose -f compose.yaml -f compose.override.yaml -f compose.ci.yaml ps -q "$svc")
                         test "$(docker inspect -f '{{.Image}}' "$cid")" = "$expected"
                     done
-                    .venv/bin/python smoke.py
+                    .venv/bin/python -m tests.smoke
                 '''
             }
             post {

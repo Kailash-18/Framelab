@@ -9,7 +9,7 @@ from pathlib import Path
 
 import httpx
 
-from lab import lab
+from tests.lab import lab
 
 
 def run():

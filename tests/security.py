@@ -11,6 +11,8 @@ from fastapi.testclient import TestClient
 
 
 def audit():
+    for name in ("PGHOST", "FRAMELAB_PG_DSN"):
+        os.environ.pop(name, None)
     for key in ("SIGNING_KEY", "LUNA_PASSWORD", "RIVER_PASSWORD", "OPS_PASSWORD"):
         os.environ[key] = secrets.token_hex(32)
     import api

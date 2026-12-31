@@ -9,8 +9,8 @@ import time
 import uuid
 from contextlib import closing
 from pathlib import Path
-from bench import identities
-from lab import lab
+from tests.bench import identities
+from tests.lab import lab
 
 
 def profile(slots, folder):
@@ -29,7 +29,7 @@ def profile(slots, folder):
                 "--no-usage-report",
                 "--summary-export",
                 str(dest / f"k6-{slots}.json"),
-                "load.js",
+                "tests/load.js",
             ],
             env=dict(os.environ, LAB_URL=base, FIXTURE=fixture.as_posix()),
         )

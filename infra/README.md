@@ -96,4 +96,4 @@ Only resources tracked by these two states are covered. Check separately for exi
 
 ## Ready-to-deploy checklist
 
-See [docs/deployment.md](../docs/deployment.md) for the exact step order and missing account-specific inputs. The example selects HA, two NAT gateways, queue scaling, and permanent teardown permission. Actual resource creation stays disabled in Terraform until the AWS account and every required value are reviewed.
+See [deployment steps](../docs/deployment.md) for account settings. The example enables HA, two NAT gateways, queue scaling and permanent teardown. Infrastructure deployment is disabled by default. The separate registry stack can create ECR repositories once a valid account is configured.

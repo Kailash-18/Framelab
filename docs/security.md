@@ -12,23 +12,23 @@ A browser can copy anything it can render. Keep valuable decisions on the server
 
 | Asset and boundary | Threat | Control | Evidence |
 |---|---|---|---|
-| Loopback / and /assets | Accidental disclosure | Four allowlisted assets, no source maps, same-origin CSP | security-before.json and capture.py |
+| Loopback / and /assets | Accidental disclosure | Four allowlisted assets, no source maps, same-origin CSP | security-before.json and tests/capture.py |
 | POST /api/login | Repeated guesses | Generated per-user secrets, timing-safe comparison and throttling | access.py and edge/nginx.conf |
 | POST /api/generate | Duplicate spend | JWT, per-owner key, serialized reservation | recovery.json |
 | GET /api/jobs/{id} and /api/me | Cross-account read | Signed subject, scoped SQL view and balance query | Owner 200, second user 404 |
 | GET /api/examples | Bulk collection | Fixed small response, burst ticket and hard cap | 5 accepted, 10 limited |
 | GET /api/ops and /metrics | Privileged data leak | Operator dependency, edge denies metrics | F01 and F02 below |
-| SQLite volume | Unrestricted process access | Local SQLite read policy. Compose uses an private PostgreSQL network | test_scope pending |
-| AWS origin and release bucket | Direct access and tampering | SG allowlists, scoped GET, verified digest | Terraform and boot template, unverified |
+| SQLite volume | Unrestricted process access | Local SQLite read policy. Compose uses a private PostgreSQL network | tests/test_studio.py |
+| AWS origin and ECR | Direct access and tampering | SG allowlists, scoped ECR pulls, image digests | Terraform and boot template, unverified |
 | GitHub Actions and images | Credentials or vulnerable packages | Read-only jobs, Gitleaks, pip-audit, Bandit and Trivy | Workflow pending |
 
 ## Findings register
 
 | ID and severity | Asset and impact | Baseline evidence | Fix or recommendation | Owner | Retest |
 |---|---|---|---|---|---|
-| F01 Medium | Metrics exposed workload and timing | Anonymous GET /metrics returned 200 | Require operator and block edge access | API | **Verified (2026-12-31):** `public_metrics: 401` in `evidence/security-after.json` (edge blocks with `404`) |
+| F01 Medium | Metrics exposed workload and timing | Anonymous GET /metrics returned 200 | Require operator and block edge access | API | **Verified (2026-12-31):** `public_metrics: 401` in `evidence/security-after.json` (Nginx 404 pending verification) |
 | F02 High | Operator abuse could go unnoticed | Five denied requests returned 403, alert false | Count denied monitoring requests in security window | Operations | **Verified (2026-12-31):** `denied_ops: [403,403,403,403,403]`, `auth_alert: true` in `evidence/security-after.json` |
-| F03 Medium | One compromised host can access the ledger | API and worker share local volume | Separate DB roles and external audit logs before production | Platform | Open |
+| F03 Medium | One compromised host can access the ledger | Local SQLite processes share a file | Verify PostgreSQL grants and external audit logs | Platform | Open |
 | F04 Medium | Distributed bots can rotate identities | Per-process counters, user-agent heuristics | Managed challenge and shared limits across replicas | Security | Cloud verification pending |
 | F05 Low | Simulated catalog can be copied slowly | Five rapid reads allowed | Keep catalog public-safe, meter any private exports | Product | Accepted for public examples |
 
@@ -36,9 +36,9 @@ A browser can copy anything it can render. Keep valuable decisions on the server
 
 The original baseline at commit dbc0cab used FastAPI TestClient. It checked the public resources for the current runtime secrets and loopback addresses, exercised login, roles, object ownership and bounded page/API bursts. Of 35 additional page reads, 29 succeeded and six received 429 because the resource inspection had already consumed one page request. The catalog returned 429 on ten of 15 requests. The rate alert fired. The anonymous balance check returned 401. The database file, .env, map, private source path and synthetic file path returned 404. These are application-level checks. The proxy and Cloudflare were absent.
 
-Run python security.py on the final revision. Compare evidence/security-before.json with evidence/security-after.json and run python -m pytest -q. Confirm both fixes in raw output before changing their status. On a fresh Compose stack run python smoke.py to check the actual edge. Capture the browser network inventory with python capture.py. Review response bodies in a clean profile, especially config, script and job status. Do not publish a HAR with cookies, credentials or Authorization headers.
+Run `python -m tests.security` and compare the [baseline](../evidence/security-before.json) with the [retest](../evidence/security-after.json). Use `python -m tests.smoke` on a fresh Compose stack and `python -m tests.capture` for the local browser journey.
 
-SQLite has no database users, grants or native PostgreSQL RLS. Supabase is absent. The read-only status connection permits base reads through a temporary owner view. A separate test rejects direct table reads and writes under that policy. Write connections and the worker remain trusted. Local files are outside the served folder. There is no public object download endpoint. The optional S3 bucket only stores release artifacts and requires its own live policy review.
+SQLite has no database users, grants or native PostgreSQL RLS. Supabase is absent. The read-only status connection permits base reads through a temporary owner view. A separate test rejects direct table reads and writes under that policy. Write connections and the worker remain trusted. Local files are outside the served folder. There is no public object download endpoint. The optional S3 backend holds Terraform state. Restrict access to the deployment role.
 
 ## Alert response
 

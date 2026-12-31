@@ -66,7 +66,7 @@ jobs:
             test "$(docker inspect -f '{{.Image}}' "$(docker compose ps -q "$service")")" = "$expected"
           done
           docker compose exec -T edge nginx -t
-          python smoke.py
+          python -m tests.smoke
       - name: Record service state without environment values
         if: always() && hashFiles('.env') != ''
         run: |

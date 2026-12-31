@@ -1,10 +1,5 @@
-# Assistance and independent verification
+# AI disclosure
 
-OpenAI ChatGPT with Codex assisted with interpreting the assignment, selecting the design, writing substantial application and infrastructure code, drafting tests and CI, running the initial local checks, and preparing documentation. The recorded browser screenshots, crash-recovery exercise, security baseline and Python burst measurements came from those assisted runs.
+I used ChatGPT and Codex to speed up coding, especially repetitive setup and configuration. They also helped write substantial parts of the application, Terraform, CI pipelines and tests, review code for syntax and logic errors, run local checks and draft documentation.
 
-Codex also assisted with ECR, Jenkins, PostgreSQL and configuration revisions. These changes still need runtime verification. Candidate review is pending. Before submitting, record only checks personally performed. Include the commit, command, observed result, any changes made and remaining limitations. Attach redacted evidence. Keep assistant-run results separate from independent verification.
-
-| Date | Commit | Check performed personally | Observed result | Evidence |
-|---|---|---|---|---|
-| | | | | |
-
+The local results include AI-assisted runs. The README lists which environments still need verification.

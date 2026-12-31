@@ -9,6 +9,8 @@ import core
 
 @pytest.fixture(autouse=True)
 def isolated(tmp_path, monkeypatch):
+    monkeypatch.delenv("PGHOST", raising=False)
+    monkeypatch.delenv("FRAMELAB_PG_DSN", raising=False)
     monkeypatch.setenv("DB", str(tmp_path / "sample.db"))
     for key in ("SIGNING_KEY", "LUNA_PASSWORD", "RIVER_PASSWORD", "OPS_PASSWORD"):
         monkeypatch.setenv(key, secrets.token_hex(32))
@@ -79,7 +81,8 @@ def test_config_guard(tmp_path, monkeypatch):
 
 
 def test_access(monkeypatch):
-    import api, access, security, monitor
+    import api, access, monitor
+    from tests import security
 
     monkeypatch.setattr(api, "limits", access.Window())
     monkeypatch.setattr(monitor, "history", monitor.deque(maxlen=10000))

@@ -7,7 +7,7 @@ from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
 
-from lab import lab
+from tests.lab import lab
 
 out = Path("artifacts/browser")
 out.mkdir(exist_ok=True, parents=True)

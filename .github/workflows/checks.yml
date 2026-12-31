@@ -55,14 +55,14 @@ jobs:
       - name: Check ledger invariants and tenant isolation
         run: |
           python -m pytest -q --junitxml=artifacts/tests.xml
-          python security.py
-          python recovery.py
+          python -m tests.security
+          python -m tests.recovery
       - name: Capture the browser journey and worker alert
         env:
           BROWSER_CHANNEL: ''
         run: |
           python -m playwright install --with-deps chromium
-          python capture.py
+          python -m tests.capture
       - name: Check evidence completeness
         run: |
           for item in tests.xml recovery.json browser/{live,completed,alert}.png browser/network.json; do
@@ -94,7 +94,7 @@ jobs:
         run: |
           mkdir -p artifacts
           { git rev-parse HEAD; uname -a; lscpu; free -h; python --version; k6 version; pip freeze; } > artifacts/runner.txt
-          python k6lab.py
+          python -m tests.k6lab
           for n in 2 8; do
             test -s "artifacts/k6-$n.json"
             test -s "artifacts/queue-$n.json"

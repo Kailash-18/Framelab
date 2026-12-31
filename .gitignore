@@ -27,3 +27,7 @@ infra/backend.hcl
 infra/*.plan
 infra/*.tfplan.json
 infra/backend.tf
+registry/backend.tf
+registry/backend.hcl
+registry/*.plan
+registry/*.tfplan.json

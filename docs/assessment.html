@@ -12,7 +12,7 @@ body{font:16px/1.45 system-ui;color:#183444;background:#f2f5f6;max-width:1120px;
 <article><small>JOB ACCESS</small><h2>Cross-account reads</h2><b>200 and 404</b><p>Kailash could read his job. Kishore received the same response as for a missing job.</p></article>
 <article><small>OBSERVED / BILLING</small><h2>Duplicate requests</h2><b>8 requests • 1 charge</b><p>One worker was killed. The test advanced its lease. The second worker completed the job.</p>The unique ledger entry prevented a second debit.</article>
 <article><small>OBSERVED / CATALOG</small><h2>Automated collection</h2><b>10 of 15 limited</b><p>Five requests succeeded before repeated catalog calls returned 429.</p>Per-account limits and a delay ticket slow bulk access. Slow copying remains possible.</article>
-<article class="medium"><small>F03 / MEDIUM / OPEN</small><h2>Database exposure</h2><b>1 shared volume</b><p>A browser could not fetch the database. A compromised trusted process could still read the file.</p>Move to distinct database roles before scaling across hosts.</article>
+<article class="medium"><small>F03 / MEDIUM / OPEN</small><h2>Database exposure</h2><b>Local SQLite file</b><p>A browser could not fetch the database. A compromised trusted process could still read the file.</p>Verify the separate API and worker roles on PostgreSQL.</article>
 </main>
 <footer>Evidence &nbsp; <a href="../evidence/security-before.json">Security baseline</a> | <a href="../evidence/security-after.json">Local retest</a> · <a href="../evidence/recovery.json">Recovery exercise</a> · <a href="security.md">Findings register</a></footer>
 </body></html>
