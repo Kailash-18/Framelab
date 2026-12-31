@@ -1,3 +1,4 @@
+
 # FrameLab
 
 FrameLab simulates a 30-second video job. The API returns a job ID immediately. A worker processes the job in the background and posts one credit charge on success. If the browser retries with the same request key, the API returns the original job ID.
@@ -28,7 +29,7 @@ From the repository root with Python 3.14 and Docker Compose v2:
 
 ```sh
 python -m app.bootstrap
-docker compose build api
+docker compose build api edge postgres
 docker compose up -d --no-build --wait --wait-timeout 120
 ```
 
@@ -64,7 +65,7 @@ Open [FrameLab operations](http://127.0.0.1:3000/d/framelab) as `admin` using th
 - [Security summary](docs/assessment.html), [findings](docs/security.md), [browser agent assessment](docs/ai-browser-agent-defense.md) and [AI disclosure](docs/AI-use.md)
 - [GitHub Actions](.github/workflows/checks.yml) and [Jenkins pipeline](Jenkinsfile)
 
-The recorded browser, recovery and security checks used SQLite. Docker, PostgreSQL, k6, hosted CI and AWS results still need verification. The simulator produces job status and credit entries only.
+The linked earlier browser, recovery and security checks used SQLite. See [load comparison](docs/load.md) for hosted k6 results. [Release checks #7](https://github.com/Kailash-18/Framelab/actions/runs/53007053868) passed on 8ce0bd1, including image scans and worker alert recovery. The existing EC2 Compose demo was updated and health checked; its authenticated flow was not retested. The optional Terraform AWS stack remains undeployed. The simulator produces job status and credit entries only.
 
 ## Run the checks
 
