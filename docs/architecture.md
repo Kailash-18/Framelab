@@ -8,12 +8,14 @@ The browser sends a request key to `POST /api/generate`. The API checks the sess
 
 The [PostgreSQL queue](../app/pg_queue.py) serializes reservations per account. A unique account and request key prevent duplicate jobs. Workers use row locks with `SKIP LOCKED` to claim separate jobs. The 30-second simulation runs outside the database transaction.
 
-A worker has 110 seconds to finish. If its lease expires, another worker can retry. The attempt number prevents an old worker from posting a result. Completion and the unique charge commit together. Three failed attempts or a queue wait over 15 minutes release the hold.
+A worker has 110 seconds to finish. If its lease expires, the job can be retried. The attempt number prevents a late result from charging twice. The worker releases the hold after three failed attempts or when a queued job is over 15 minutes old.
 
 ## Deployment boundaries
 
 ![Trust boundaries](diagrams/security-trust-boundaries.svg)
 
-Local Compose runs Nginx, FastAPI, a worker and PostgreSQL. The AWS profile replaces the local database with private RDS. In HA mode, the load balancer routes traffic to two or three private EC2 hosts across two zones. Each runs one API and one worker with eight slots. Each zone has its own NAT gateway.
+The [EC2 check](../result/) used Compose on one instance. An authenticated request and its retry produced one completed job and one charge. The browser screenshots show local checks.
 
-The database holds shared job state. HTTP counters and rate limits are local to each API process. The dashboard cannot provide a fleet-wide view of HTTP traffic. Cloudflare and Jenkins require separate setup.
+Each API process tracks its own HTTP metrics and rate limits. The optional Thanos setup combines metrics across hosts. It does not share rate limits.
+
+The [Terraform configuration](../infra/) supports private instances, RDS and two-zone failover. The EC2 check did not verify that configuration, S3 archival, Cloudflare rules or Jenkins.

@@ -39,7 +39,7 @@ terraform -chdir=infra apply app.tfplan
 terraform -chdir=infra output
 ```
 
-Apply [the schema and role passwords](../db/README.md) once on the empty database while the hosts wait. Verify two healthy ALB targets in different zones. Point your hostname at the ALB DNS name and follow the [Cloudflare rollout](../edge/README.md) if proxying. Check HTTPS, submit one job as Kailash and verify completion and a single charge. Check worker health in Operations.
+Apply [the schema and role passwords](../db/README.md) once while the hosts wait. Check for one healthy load balancer target in the lower-cost configuration. With HA enabled, check for at least two healthy targets in different zones. Point the hostname at the load balancer and follow the [Cloudflare rollout](../edge/README.md) if needed. Submit one job over HTTPS and verify completion, one charge and a healthy worker.
 
 ## 4. Clean up
 

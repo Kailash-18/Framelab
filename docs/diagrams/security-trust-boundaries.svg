@@ -1,76 +1,38 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 500" font-family="Segoe UI, Arial, sans-serif">
-  <rect width="1120" height="500" fill="#f8fafc" rx="12"/>
-  <text x="40" y="42" font-size="22" font-weight="700" fill="#0f172a">FrameLab — Security Architecture &amp; Trust Boundaries (Part B)</text>
-  <text x="40" y="64" font-size="13" fill="#475569">Defense-in-depth zones connecting each asset to its threats, active controls, and verifiable test evidence</text>
-
-  <!-- Trust Boundary Zones -->
-  <rect x="40" y="90" width="190" height="235" rx="10" fill="#fef2f2" stroke="#dc2626" stroke-width="2" stroke-dasharray="6,4"/>
-  <text x="135" y="114" text-anchor="middle" font-size="12" font-weight="700" fill="#991b1b">ZONE 0: UNTRUSTED</text>
-  <rect x="60" y="145" width="150" height="125" rx="8" fill="#ffffff" stroke="#ef4444" stroke-width="1.5"/>
-  <text x="135" y="182" text-anchor="middle" font-size="12" font-weight="700" fill="#7f1d1d">External Actors</text>
-  <text x="135" y="204" text-anchor="middle" font-size="11" fill="#991b1b">• Browser users</text>
-  <text x="135" y="222" text-anchor="middle" font-size="11" fill="#991b1b">• AI browser agents</text>
-  <text x="135" y="240" text-anchor="middle" font-size="11" fill="#991b1b">• Scrapers / bots</text>
-
-  <rect x="260" y="90" width="230" height="235" rx="10" fill="#fff7ed" stroke="#ea580c" stroke-width="2" stroke-dasharray="6,4"/>
-  <text x="375" y="114" text-anchor="middle" font-size="12" font-weight="700" fill="#9a3412">ZONE 1: PUBLIC EDGE (DMZ)</text>
-  <rect x="280" y="135" width="190" height="75" rx="8" fill="#ffffff" stroke="#f97316" stroke-width="1.5"/>
-  <text x="375" y="162" text-anchor="middle" font-size="12" font-weight="700" fill="#7c2d12">Cloudflare WAF (Config)</text>
-  <text x="375" y="182" text-anchor="middle" font-size="11" fill="#9a3412">Block /.env, /.git, /studio.db</text>
-  <text x="375" y="198" text-anchor="middle" font-size="11" fill="#9a3412">Bot challenge · Rate rules</text>
-  <rect x="280" y="225" width="190" height="80" rx="8" fill="#ffffff" stroke="#f97316" stroke-width="1.5"/>
-  <text x="375" y="252" text-anchor="middle" font-size="12" font-weight="700" fill="#7c2d12">Nginx Proxy (:8080)</text>
-  <text x="375" y="272" text-anchor="middle" font-size="11" fill="#9a3412">GET/POST only · 8k cap</text>
-  <text x="375" y="288" text-anchor="middle" font-size="11" fill="#9a3412">Blocks /metrics (404)</text>
-
-  <rect x="520" y="90" width="275" height="235" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="2" stroke-dasharray="6,4"/>
-  <text x="657" y="114" text-anchor="middle" font-size="12" font-weight="700" fill="#1e40af">ZONE 2: PRIVATE INTERNAL</text>
-  <rect x="540" y="135" width="235" height="80" rx="8" fill="#ffffff" stroke="#3b82f6" stroke-width="1.5"/>
-  <text x="657" y="160" text-anchor="middle" font-size="12" font-weight="700" fill="#1e3a8a">FastAPI (read_only, cap_drop)</text>
-  <text x="657" y="180" text-anchor="middle" font-size="11" fill="#1e40af">JWT HS256 · Owner RBAC · CSP</text>
-  <text x="657" y="196" text-anchor="middle" font-size="11" fill="#1e40af">Burst ticket challenge · No OpenAPI</text>
-  <rect x="540" y="225" width="112" height="80" rx="8" fill="#ffffff" stroke="#3b82f6" stroke-width="1.5"/>
-  <text x="596" y="255" text-anchor="middle" font-size="12" font-weight="700" fill="#1e3a8a">PostgreSQL</text>
-  <text x="596" y="274" text-anchor="middle" font-size="10.5" fill="#1e40af">RLS</text>
-  <text x="596" y="290" text-anchor="middle" font-size="10.5" fill="#1e40af">No public port</text>
-  <rect x="663" y="225" width="112" height="80" rx="8" fill="#ffffff" stroke="#3b82f6" stroke-width="1.5"/>
-  <text x="719" y="255" text-anchor="middle" font-size="12" font-weight="700" fill="#1e3a8a">Worker</text>
-  <text x="719" y="274" text-anchor="middle" font-size="10.5" fill="#1e40af">UID 10001</text>
-  <text x="719" y="290" text-anchor="middle" font-size="10.5" fill="#1e40af">Lease fence</text>
-
-  <rect x="825" y="90" width="255" height="235" rx="10" fill="#f0fdf4" stroke="#16a34a" stroke-width="2" stroke-dasharray="6,4"/>
-  <text x="952" y="114" text-anchor="middle" font-size="12" font-weight="700" fill="#166534">ZONE 3: DATA &amp; AUDIT</text>
-  <rect x="845" y="135" width="215" height="80" rx="8" fill="#ffffff" stroke="#22c55e" stroke-width="1.5"/>
-  <text x="952" y="160" text-anchor="middle" font-size="12" font-weight="700" fill="#14532d">SQL Schema (RLS Ready)</text>
-  <text x="952" y="180" text-anchor="middle" font-size="11" fill="#166534">FORCE RLS · UNIQUE(owner,nonce)</text>
-  <text x="952" y="196" text-anchor="middle" font-size="11" fill="#166534">Least-privilege roles</text>
-  <rect x="845" y="225" width="215" height="80" rx="8" fill="#ffffff" stroke="#22c55e" stroke-width="1.5"/>
-  <text x="952" y="252" text-anchor="middle" font-size="12" font-weight="700" fill="#14532d">Monitoring &amp; Evidence</text>
-  <text x="952" y="272" text-anchor="middle" font-size="11" fill="#166534">ops-only /api/ops · 401/403 alert</text>
-  <text x="952" y="288" text-anchor="middle" font-size="11" fill="#166534">Redacted JSON request logs</text>
-
-  <!-- Bottom 4-pillar summary bar (matching assignment Part B) -->
-  <rect x="40" y="355" width="240" height="105" rx="8" fill="#1e3a8a"/>
-  <text x="160" y="384" text-anchor="middle" font-size="13" font-weight="700" fill="#ffffff">ASSET</text>
-  <text x="160" y="408" text-anchor="middle" font-size="11" fill="#dbeafe">API · Queue · SQL Ledger</text>
-  <text x="160" y="426" text-anchor="middle" font-size="11" fill="#dbeafe">Secrets · Frontend Assets</text>
-  <text x="160" y="444" text-anchor="middle" font-size="11" fill="#dbeafe">/metrics · /api/ops</text>
-
-  <rect x="305" y="355" width="240" height="105" rx="8" fill="#991b1b"/>
-  <text x="425" y="384" text-anchor="middle" font-size="13" font-weight="700" fill="#ffffff">THREAT</text>
-  <text x="425" y="408" text-anchor="middle" font-size="11" fill="#fee2e2">IDOR · Double-charge replay</text>
-  <text x="425" y="426" text-anchor="middle" font-size="11" fill="#fee2e2">Scraping · Brute force</text>
-  <text x="425" y="444" text-anchor="middle" font-size="11" fill="#fee2e2">Telemetry &amp; secret leak</text>
-
-  <rect x="570" y="355" width="245" height="105" rx="8" fill="#0f766e"/>
-  <text x="692" y="384" text-anchor="middle" font-size="13" font-weight="700" fill="#ffffff">CONTROL</text>
-  <text x="692" y="408" text-anchor="middle" font-size="11" fill="#ccfbf1">WAF · Nginx · CSP · JWT</text>
-  <text x="692" y="426" text-anchor="middle" font-size="11" fill="#ccfbf1">SQL locks &amp; leases</text>
-  <text x="692" y="444" text-anchor="middle" font-size="11" fill="#ccfbf1">RLS · Authorizer · CI Scans</text>
-
-  <rect x="840" y="355" width="240" height="105" rx="8" fill="#166534"/>
-  <text x="960" y="384" text-anchor="middle" font-size="13" font-weight="700" fill="#ffffff">EVIDENCE (VERIFIED)</text>
-  <text x="960" y="408" text-anchor="middle" font-size="11" fill="#dcfce7">F01: /metrics 200 → 401</text>
-  <text x="960" y="426" text-anchor="middle" font-size="11" fill="#dcfce7">F02: auth_alert false → true</text>
-  <text x="960" y="444" text-anchor="middle" font-size="11" fill="#dcfce7">owner 200 · other 404 · DB 404</text>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 520" width="1000" height="520">
+<title>Access controls</title>
+<defs><marker id="end" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#45627a"/></marker></defs>
+<rect width="1000" height="520" rx="12" fill="#f4f8fa"/>
+<g font-family="Arial,sans-serif" font-size="17" fill="#19354a" text-anchor="middle">
+<text x="30" y="40" text-anchor="start" font-size="24" font-weight="bold">Who can reach each service</text>
+<path d="M330 56V222M670 56V482" stroke="#8098aa" stroke-dasharray="6 5"/><text x="165" y="78">Public</text><text x="500" y="78">Proxy</text><text x="835" y="78">Private services</text>
+<rect x="30" y="96" width="270" height="104" rx="9" fill="#fff" stroke="#adbfcb"/>
+<text x="165" y="127" font-weight="bold" font-size="20" fill="#09695e">Browser</text>
+<text x="165" y="155">Untrusted requests</text><text x="165" y="178">Public page and assets</text>
+<rect x="365" y="96" width="270" height="104" rx="9" fill="#fff" stroke="#adbfcb"/>
+<text x="500" y="127" font-weight="bold" font-size="20" fill="#09695e">Nginx</text>
+<text x="500" y="155">Limits request bursts</text><text x="500" y="178">Blocks /metrics</text>
+<rect x="700" y="96" width="270" height="104" rx="9" fill="#fff" stroke="#adbfcb"/>
+<text x="835" y="127" font-weight="bold" font-size="20" fill="#09695e">FastAPI</text>
+<text x="835" y="155">Checks JWT and owner</text><text x="835" y="178">Restricts /api/ops</text>
+<rect x="30" y="288" width="270" height="104" rx="9" fill="#fff" stroke="#adbfcb"/>
+<text x="165" y="319" font-weight="bold" font-size="20" fill="#09695e">Operations</text>
+<text x="165" y="347">Operator login</text><text x="165" y="370">Aggregate job counts</text>
+<rect x="365" y="288" width="270" height="104" rx="9" fill="#fff" stroke="#adbfcb"/>
+<text x="500" y="319" font-weight="bold" font-size="20" fill="#09695e">Prometheus</text>
+<text x="500" y="347">Dedicated scrape token</text><text x="500" y="370">Internal /metrics</text>
+<rect x="700" y="288" width="270" height="104" rx="9" fill="#fff" stroke="#adbfcb"/>
+<text x="835" y="319" font-weight="bold" font-size="20" fill="#09695e">PostgreSQL</text>
+<text x="835" y="347">No published port</text><text x="835" y="370">Role and row policies</text>
+<rect x="365" y="405" width="270" height="104" rx="9" fill="#fff" stroke="#adbfcb"/>
+<text x="500" y="436" font-weight="bold" font-size="20" fill="#09695e">Worker</text>
+<text x="500" y="464">Separate database role</text><text x="500" y="487">Claim and finish jobs</text>
+<g fill="none" stroke="#45627a" stroke-width="2" marker-end="url(#end)">
+<path d="M300 148H364"/><path d="M635 148H699"/>
+<path d="M835 200V287" marker-start="url(#end)"/>
+<path d="M500 288V245H752V201"/>
+<path d="M635 456H835V393" marker-start="url(#end)"/>
+<path d="M165 288V201"/>
+</g>
+<text x="612" y="236">Scrape</text><text x="906" y="249">Read / write</text>
+<text x="735" y="446">SQL</text>
+</g></svg>

@@ -7,7 +7,6 @@
 | [Operations](operations.png) | Application activity during the earlier browser test. |
 | [Worker alert](worker-offline.png) | The operations dashboard flagged a missing heartbeat. |
 | [Release checks](release-checks.png) | All six jobs passed in [run 53009336284](https://github.com/Kailash-18/Framelab/actions/runs/53009336284) for commit `b78abb3`. |
-| [Pipeline detail](pipeline-path.png) | The same run highlights the path from application tests through load testing and image verification to release. |
 | [EC2 health](ec2-health.png) | One instance in Mumbai passed all three status checks. Identifiers are hidden. |
 
 The EC2 Compose check covered API health, a duplicate submission and completion with one charge. The Grafana dashboard API returned HTTP 200. The multi-zone Terraform stack and S3 archive were not verified in this run.

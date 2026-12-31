@@ -17,10 +17,10 @@ A browser can copy anything it can render. Keep valuable decisions on the server
 | POST /api/generate | Duplicate spend | JWT, per-owner key, serialized reservation | recovery.json |
 | GET /api/jobs/{id} and /api/me | Cross-account read | Signed subject, scoped SQL view and balance query | Owner 200, second user 404 |
 | GET /api/examples | Bulk collection | Fixed small response, burst ticket and hard cap | 5 accepted, 10 limited |
-| GET /api/ops and /metrics | Privileged data leak | Operator dependency, edge denies metrics | F01 and F02 below |
+| GET /api/ops and /metrics | Privileged data leak | Operations login for the dashboard. Metrics also accept a dedicated scrape token. Nginx blocks external scrapes. | F01 and F02 below |
 | SQLite volume | Unrestricted process access | Local SQLite read policy. Compose uses a private PostgreSQL network | tests/test_studio.py |
 | AWS origin and ECR | Direct access and tampering | SG allowlists, scoped ECR pulls, image digests | Terraform and boot template, unverified |
-| GitHub Actions and images | Credentials or vulnerable packages | Read-only jobs, Gitleaks, pip-audit, Bandit and Trivy | Workflow pending |
+| GitHub Actions and images | Credentials or vulnerable packages | Gitleaks, pip-audit, Bandit and Trivy | [Passed on b78abb3](https://github.com/Kailash-18/Framelab/actions/runs/53009336284) |
 
 ## Findings register
 
@@ -34,7 +34,7 @@ A browser can copy anything it can render. Keep valuable decisions on the server
 
 ## Method and retest
 
-The original baseline at commit dbc0cab used FastAPI TestClient. It checked the public resources for the current runtime secrets and loopback addresses, exercised login, roles, object ownership and bounded page/API bursts. Of 35 additional page reads, 29 succeeded and six received 429 because the resource inspection had already consumed one page request. The catalog returned 429 on ten of 15 requests. The rate alert fired. The anonymous balance check returned 401. The database file, .env, map, private source path and synthetic file path returned 404. These are application-level checks. The proxy and Cloudflare were absent.
+The baseline and retest used FastAPI TestClient with SQLite. The tests checked public files, login, roles, job ownership and request limits. Six of 35 additional page requests and ten of 15 catalog requests returned 429. The rate alert fired. These checks ran without Nginx or Cloudflare.
 
 Run `python -m tests.security` and compare the [baseline](../evidence/security-before.json) with the [retest](../evidence/security-after.json). Use `python -m tests.smoke` on a fresh Compose stack and `python -m tests.capture` for the local browser journey.
 
