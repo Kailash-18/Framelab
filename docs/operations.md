@@ -18,7 +18,7 @@ Use Linux containers and Compose v2. If you skipped the launcher, run python -m 
 
 ```sh
 docker compose config --quiet
-docker compose build api
+docker compose build api edge postgres
 docker compose up -d --no-build --wait --wait-timeout 120
 docker compose ps
 docker compose logs --tail 80 api worker edge

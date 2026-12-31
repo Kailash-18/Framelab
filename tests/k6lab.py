@@ -9,8 +9,22 @@ import time
 import uuid
 from contextlib import closing
 from pathlib import Path
-from tests.bench import identities
+
+import jwt
+
 from tests.lab import lab
+
+
+def identities(env):
+    expires = int(time.time()) + 300
+    return [
+        jwt.encode(
+            dict(sub=f"load-{i}", aud="studio", exp=expires),
+            env["SIGNING_KEY"],
+            algorithm="HS256",
+        )
+        for i in range(50)
+    ]
 
 
 def profile(slots, folder):

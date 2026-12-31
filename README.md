@@ -8,7 +8,7 @@ With Python 3.14 and Docker Compose installed, run
 
 ```sh
 python -m app.bootstrap
-docker compose build api
+docker compose build api edge postgres
 docker compose up -d --no-build --wait --wait-timeout 120
 ```
 
