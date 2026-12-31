@@ -20,7 +20,8 @@ Windows 11 build 26300, AMD64, 16 logical CPUs. Python 3.14.2, SQLite 3.50.4, HT
 At 62 seconds eight slots had completed 16 jobs compared with four for two slots. Submission latency did not improve. The remaining jobs were still in progress or queued at the cutoff. This single SQLite run cannot establish production capacity.
 
 ## Hosted k6 comparison
-GitHub Actions Release checks #6, commit ec3b9c5afbdea1d51c6865d6be4a6ff9d1ba26aa: the load job passed. The overall workflow failed in image verification, so this is not a passing release. Source: https://github.com/Kailash-18/Framelab/actions/runs/52987787704.
+
+The measurements below come from [run #6](https://github.com/Kailash-18/Framelab/actions/runs/52987787704) at `ec3b9c5`. The load test passed, but image verification failed. The [release screenshot](../result/release-checks.png) shows [run #9](https://github.com/Kailash-18/Framelab/actions/runs/53009336284) at `b78abb3`, where all six jobs passed.
 
 Raw summaries, queue samples and runner details are in `evidence/hosted-k6-ec3b9c5/`.
 
@@ -35,4 +36,6 @@ Raw summaries, queue samples and runner details are in `evidence/hosted-k6-ec3b9
 | Queued at 32 / 62 s | 46 / 44 | 34 / 26 |
 | Done and charged at 32 / 62 s | 2 / 4 | 8 / 16 |
 
-At 62 seconds, eight slots completed 16 jobs versus four for two slots; the remaining jobs were queued or running. Submission latency did not improve. Reproduce with `python -m tests.k6lab` with k6 on PATH.
+Worker capacity was the first bottleneck. Both runs accepted all 50 submissions without HTTP failures. After 62 seconds, increasing concurrency from two to eight slots cut the waiting queue from 44 to 26 jobs and raised completions from 4 to 16. Submission latency stayed roughly the same.
+
+To reproduce the comparison, put k6 on PATH and run `python -m tests.k6lab`.

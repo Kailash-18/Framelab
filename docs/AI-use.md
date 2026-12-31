@@ -1,3 +1,5 @@
 # AI disclosure
 
-I chose PostgreSQL for the job queue, private EC2 instances for the AWS design and S3 for log and metric storage. I used ChatGPT and Codex to turn those decisions into architecture diagrams, speed up deployment setup and improve the implementation. They also helped develop the job and credit logic, write Terraform, CI workflows and tests, review code and draft documentation.
+I chose PostgreSQL, private EC2 instances and S3 for the AWS design. ChatGPT and Codex helped draw the diagrams, implement job and credit logic, prepare deployment scripts, review code and write tests and documentation.
+
+I checked the completed job, credit balance, Grafana dashboard and GitHub Actions run 53009336284. I also tested the EC2 API and confirmed that retrying the same request charged one credit in total.
