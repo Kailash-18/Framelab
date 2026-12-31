@@ -8,7 +8,7 @@ The ALB spans two public subnets and forwards HTTPS traffic to private EC2 targe
 
 | Profile | Minimum | Maximum | Database | Egress |
 |---|---:|---:|---|---|
-| Standard | 1 | 3 | Single-AZ RDS | One shared NAT |
+| Lower-cost example | 1 | 2 | Single-AZ RDS | One shared NAT |
 | enable_ha = true | 2 | 3 | Multi-AZ RDS | One NAT per zone |
 
 Set max_hosts to 2 or 3. CPU target tracking aims for 60%. A minimum of one permits downtime during replacement. With HA enabled the group balances across two private subnets. Check actual placement and target health before claiming failover. Rolling refresh can temporarily add capacity. The steady-state maximum is not a spending cap.
@@ -96,4 +96,6 @@ Only resources tracked by these two states are covered. Check separately for exi
 
 ## Ready-to-deploy checklist
 
-See [deployment steps](../docs/deployment.md) for account settings. The example enables HA, two NAT gateways, queue scaling and permanent teardown. Infrastructure deployment is disabled by default. The separate registry stack can create ECR repositories once a valid account is configured.
+See [deployment steps](../docs/deployment.md) for account settings. The example keeps HA, queue scaling, Jenkins and the bastion off. It permits permanent teardown. Infrastructure deployment is disabled by default. The separate registry stack can create ECR repositories once a valid account is configured.
+
+Both profiles route same-region S3 traffic from private subnets through an S3 gateway endpoint. The endpoint has no additional fee and avoids NAT processing for eligible object transfers, including monitoring archives. AWS still charges for the NAT gateway, load balancer, public IPv4 addresses and storage.

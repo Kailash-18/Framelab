@@ -123,6 +123,28 @@ run "archive_on_existing_hosts" {
   }
 }
 
+run "lower_cost_aws" {
+  command = plan
+  variables {
+    enable_ha     = false
+    max_hosts     = 2
+    queue_scaling = false
+    instance_type = "m7i-flex.large"
+  }
+  assert {
+    condition = (
+      aws_autoscaling_group.app.min_size == 1 && aws_autoscaling_group.app.max_size == 2 &&
+      length(aws_nat_gateway.main) == 1 && length(aws_route_table.private) == 1 &&
+      aws_vpc_endpoint.s3.vpc_endpoint_type == "Gateway" &&
+      aws_vpc_endpoint.s3.service_name == "com.amazonaws.ap-south-1.s3" &&
+      !aws_db_instance.ledger.multi_az && !aws_db_instance.ledger.publicly_accessible &&
+      length(aws_autoscaling_policy.jobs) == 0 && length(aws_instance.bastion) == 0 &&
+      length(aws_instance.jenkins_controller) == 0 && length(aws_instance.jenkins_agent) == 0
+    )
+    error_message = "Keep the lower-cost profile private with one baseline host and one NAT."
+  }
+}
+
 run "two_zone_ha" {
   command = plan
   variables {

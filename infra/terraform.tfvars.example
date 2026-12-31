@@ -7,9 +7,10 @@ region            = "ap-south-1"
 zones             = ["ap-south-1a", "ap-south-1b"]
 vpc_cidr          = "10.42.0.0/16"
 
-enable_ha = true
-max_hosts = 3
-queue_scaling = true
+# Optional lower-cost AWS profile. Still billable, with no zone failover.
+enable_ha = false
+max_hosts = 2
+queue_scaling = false
 instance_type = "m7i-flex.large"
 # Short recording window. Add monitoring_digests from artifacts/monitoring.tfvars.
 metrics_block_minutes = 5

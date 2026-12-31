@@ -96,7 +96,7 @@ resource "aws_autoscaling_group" "app" {
     aws_iam_role_policy.archive_host, aws_iam_role_policy.storage, aws_vpc_security_group_ingress_rule.peer, aws_vpc_security_group_egress_rule.peer,
     aws_s3_bucket_public_access_block.telemetry, aws_s3_bucket_policy.tls, aws_s3_bucket_server_side_encryption_configuration.telemetry,
     aws_lb_listener_rule.hostname, aws_iam_role_policy.metrics, aws_iam_role_policy.database_passwords, aws_vpc_security_group_egress_rule.postgres, aws_vpc_security_group_ingress_rule.postgres,
-    aws_iam_role_policy.ecr, aws_route.egress, aws_route_table_association.public,
+    aws_iam_role_policy.ecr, aws_route.egress, aws_vpc_endpoint.s3, aws_route_table_association.public,
     aws_route_table_association.private,
     aws_vpc_security_group_egress_rule.updates
   ]

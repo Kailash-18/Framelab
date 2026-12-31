@@ -53,6 +53,14 @@ resource "aws_route_table_association" "private" {
   route_table_id = aws_route_table.private[var.enable_ha ? tonumber(each.key) : 0].id
 }
 
+resource "aws_vpc_endpoint" "s3" {
+  vpc_id            = aws_vpc.main.id
+  service_name      = "com.amazonaws.${var.region}.s3"
+  vpc_endpoint_type = "Gateway"
+  route_table_ids   = aws_route_table.private[*].id
+  tags              = { Name = "${var.name}-s3" }
+}
+
 resource "aws_eip" "nat" {
   depends_on = [terraform_data.guard]
   count      = var.enable_nat ? local.minimum_hosts : 0

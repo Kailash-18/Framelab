@@ -1,5 +1,7 @@
 # Deploy FrameLab to AWS
 
+The assignment requires free tiers only. Use [local Compose](../README.md#run-locally) for the submission. These steps describe an optional, billable AWS environment. The registry apply can create resources even when the application stack is disabled.
+
 Run the commands from the repository root in a Linux shell with AWS CLI, Terraform, Python and Docker. Confirm the account with `aws sts get-caller-identity`. Check `docker info` before starting. Use separate Terraform state for each directory.
 
 ## 1. Prepare the images
@@ -12,10 +14,10 @@ export ECR_REGISTRY="$(aws sts get-caller-identity --query Account --output text
 terraform -chdir=registry init
 terraform -chdir=registry plan -out=registry.tfplan
 terraform -chdir=registry apply registry.tfplan
-bash scripts/ecr.sh seed release-01 --jenkins
+bash scripts/ecr.sh seed release-01
 ```
 
-Review each plan before applying. Use a new tag for each release. Omit `--jenkins` if you only need the application and edge. Review the scan findings before promoting the digests.
+Review each plan before applying. Use a new tag for each release. Append `--jenkins` only when provisioning the private controller and agent. Review the scan findings before promoting the digests.
 
 ## 2. Configure the application
 
@@ -27,7 +29,7 @@ Arrange access for the first database migration. For the included bastion set `e
 
 ## 3. Launch and verify
 
-Set `enable_deployment = true` after reviewing costs. The example uses two NAT gateways, two or three application hosts, Multi-AZ RDS and a custom CloudWatch metric.
+For an approved paid environment, set `enable_deployment = true` after reviewing costs. The example starts with one private application host, scales to two on CPU, and uses one NAT gateway and Single-AZ RDS. A zone failure can interrupt service. For independent egress and database failover, set `enable_ha = true` and `max_hosts = 3`. Enable `queue_scaling` separately if queue delay justifies a custom metric.
 
 ```bash
 terraform -chdir=infra init
