@@ -65,7 +65,7 @@ Open [FrameLab operations](http://127.0.0.1:3000/d/framelab) as `admin` using th
 - [Security summary](docs/assessment.html), [findings](docs/security.md), [browser agent assessment](docs/ai-browser-agent-defense.md) and [AI disclosure](docs/AI-use.md)
 - [GitHub Actions](.github/workflows/checks.yml) and [Jenkins pipeline](Jenkinsfile)
 
-The linked earlier browser, recovery and security checks used SQLite. See [load comparison](docs/load.md) for hosted k6 results. [Release checks #7](https://github.com/Kailash-18/Framelab/actions/runs/53007053868) passed on 8ce0bd1, including image scans and worker alert recovery. The existing EC2 Compose demo was updated and health checked; its authenticated flow was not retested. The optional Terraform AWS stack remains undeployed. The simulator produces job status and credit entries only.
+The linked earlier browser, recovery and security checks used SQLite. See [load comparison](docs/load.md) for hosted k6 results. [Release checks #7](https://github.com/Kailash-18/Framelab/actions/runs/53007053868) passed on 8ce0bd1, including image scans and worker alert recovery. The existing EC2 Compose demo was updated and health checked; an authenticated API check submitted a simulated job, retried idempotently, and observed completion with one credit charged; the Grafana dashboard API returned 200. The browser journey was not retested. The optional Terraform AWS stack remains undeployed. The simulator produces job status and credit entries only.
 
 ## Run the checks
 
