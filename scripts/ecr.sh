@@ -46,19 +46,19 @@ case "${1:-}" in
   seed)
     tag=${2:?Choose a unique seed tag}
     : > artifacts/images.tfvars
-    docker pull --platform linux/amd64 nginxinc/nginx-unprivileged:stable-alpine
-    publish edge nginxinc/nginx-unprivileged:stable-alpine
+    docker build --platform linux/amd64 -f deploy/Dockerfile.edge -t framelab-edge:seed .
     docker build -f deploy/Dockerfile --platform linux/amd64 -t framelab:seed .
+    publish edge framelab-edge:seed
     publish app framelab:seed
     if [[ "${3:-}" == --jenkins ]]; then
-      docker pull --platform linux/amd64 postgres:16-alpine
-      publish postgres postgres:16-alpine
+      docker build --platform linux/amd64 -f deploy/Dockerfile.postgres -t framelab-postgres:seed .
+      publish postgres framelab-postgres:seed
       docker pull --platform linux/amd64 jenkins/jenkins:lts-jdk21
       publish controller jenkins/jenkins:lts-jdk21
       docker build --platform linux/amd64 -f infra/jenkins-agent.Dockerfile -t framelab:agent .
       publish agent framelab:agent
-      docker pull --platform linux/amd64 python:3.14-slim
-      publish python python:3.14-slim
+      docker pull --platform linux/amd64 python:3.14-alpine
+      publish python python:3.14-alpine
       docker pull --platform linux/amd64 hashicorp/terraform:1.14.8
       publish terraform hashicorp/terraform:1.14.8
     fi

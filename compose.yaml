@@ -88,7 +88,9 @@ services:
 
   edge:
     <<: *runtime
-    image: ${EDGE_IMAGE:-nginxinc/nginx-unprivileged:stable-alpine}
+    image: ${EDGE_IMAGE:-framelab-edge:local}
+    build: {context: ., dockerfile: deploy/Dockerfile.edge}
+    pull_policy: never
     entrypoint: [nginx, -g, "daemon off;"]
     mem_limit: ${EDGE_MEMORY:-128m}
     cpus: ${EDGE_CPUS:-0.5}

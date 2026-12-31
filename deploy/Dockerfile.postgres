@@ -1,0 +1,2 @@
+FROM postgres:16-alpine
+RUN apk upgrade --no-cache && apk add --no-cache gosu && rm /usr/local/bin/gosu && gosu --version && gosu postgres id

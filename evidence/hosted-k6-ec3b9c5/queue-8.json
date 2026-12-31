@@ -1,0 +1,27 @@
+[
+  {
+    "seconds": 0.43,
+    "states": {
+      "queued": 50
+    },
+    "charges": 0
+  },
+  {
+    "seconds": 32.0,
+    "states": {
+      "done": 8,
+      "queued": 34,
+      "running": 8
+    },
+    "charges": 8
+  },
+  {
+    "seconds": 62.0,
+    "states": {
+      "done": 16,
+      "queued": 26,
+      "running": 8
+    },
+    "charges": 16
+  }
+]

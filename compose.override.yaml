@@ -1,6 +1,8 @@
 services:
   postgres:
-    image: ${POSTGRES_IMAGE:-postgres:16-alpine}
+    image: ${POSTGRES_IMAGE:-framelab-postgres:local}
+    build: {context: ., dockerfile: deploy/Dockerfile.postgres}
+    pull_policy: never
     user: "70:70"
     read_only: true
     cap_drop: [ALL]

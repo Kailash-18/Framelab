@@ -1,3 +1,4 @@
+
 name: Build and verify images
 on:
   workflow_call:
@@ -12,8 +13,8 @@ jobs:
     env:
       COMPOSE_FILE: compose.yaml:compose.override.yaml:deploy/compose.ci.yaml
       COMPOSE_PROJECT_NAME: ci-${{ github.run_id }}-${{ github.run_attempt }}
-      POSTGRES_IMAGE: postgres:16-alpine
-      EDGE_IMAGE: nginxinc/nginx-unprivileged:stable-alpine
+      POSTGRES_IMAGE: framelab-postgres:local
+      EDGE_IMAGE: framelab-edge:local
       TRIVY: ghcr.io/aquasecurity/trivy:0.70.0@sha256:85e87be1a96459c38a4eea47dc64eb2d342bb14cd4b4cef96adcf6ff03378b7c
     defaults:
       run:
@@ -28,8 +29,8 @@ jobs:
           python -m app.bootstrap
           docker compose config --quiet
           docker build -f deploy/Dockerfile --pull --platform linux/amd64 -t framelab:local .
-          docker pull "$EDGE_IMAGE"
-          docker pull "$POSTGRES_IMAGE"
+          docker build -f deploy/Dockerfile.edge --pull --platform linux/amd64 -t "$EDGE_IMAGE" .
+          docker build -f deploy/Dockerfile.postgres --pull --platform linux/amd64 -t "$POSTGRES_IMAGE" .
           mkdir -p artifacts/audit
           {
             echo "APP_ID=$(docker image inspect -f '{{.Id}}' framelab:local)"
