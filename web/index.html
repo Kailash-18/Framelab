@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,"><title>FrameLab | Video studio</title>
+<link rel="stylesheet" href="/assets/style.css">
+<script defer src="/assets/app.js"></script></head>
+<body>
+<header>
+  <strong>FrameLab</strong>
+  <small id="account">Video studio</small>
+  <button hidden id="exit">Sign out</button>
+</header>
+<main>
+  <form id="login">
+    <h1>Sign in to FrameLab</h1>
+    <label>Account
+      <select id="name">
+        <option value="luna">Kailash</option>
+        <option value="river">Kishore</option>
+        <option value="ops">Operations</option>
+      </select>
+    </label>
+    <label>Password<input type="password" autocomplete="current-password" required id="password"></label>
+    <button>Sign in</button>
+  </form>
+  <section hidden id="studio">
+    <small>Video studio</small>
+    <h1>Paper kite</h1>
+    <p>FrameLab simulates a 30-second video job. We reserve one credit when you start and charge it only if the job succeeds.</p>
+    <div class="grid" id="credits"></div>
+    <button id="generate">Generate video</button>
+    <pre id="job" aria-live="polite"></pre>
+  </section>
+  <section hidden id="ops">
+    <small id="clock"></small>
+    <h1>Operations dashboard</h1>
+    <div id="metrics" class="grid"></div>
+    <div class="split">
+      <article><small>HTTP responses in the last minute</small><div id="codes"></div></article>
+      <article><small>Active alerts</small><div id="alerts"></div></article>
+    </div>
+    <p>The failure rate includes all finished jobs. A worker appears offline after 15 seconds without a heartbeat.</p>
+  </section>
+  <p id="message" role="alert"></p>
+</main>
+</body></html>

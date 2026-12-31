@@ -1,0 +1,33 @@
+{
+  "scope": "Local SQLite through FastAPI TestClient; PostgreSQL, proxy and edge not exercised",
+  "public_metrics": 401,
+  "denied_ops": [
+    403,
+    403,
+    403,
+    403,
+    403
+  ],
+  "auth_alert": true,
+  "anonymous": 401,
+  "owner": 200,
+  "other": 404,
+  "storage": {
+    "/studio.db": 404,
+    "/.env": 404,
+    "/assets/config.json": 200,
+    "/assets/api.py": 404,
+    "/assets/app.js.map": 404,
+    "/files/f4c534ad2b684835ae47752f960eb5d0": 404
+  },
+  "frontend": "no runtime credentials or loopback URLs found in four resources",
+  "api_burst": {
+    "200": 5,
+    "429": 10
+  },
+  "page_burst": {
+    "200": 29,
+    "429": 6
+  },
+  "rate_alert": true
+}

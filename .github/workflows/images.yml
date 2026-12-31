@@ -1,0 +1,83 @@
+name: Build and verify images
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      COMPOSE_FILE: compose.yaml:compose.override.yaml:deploy/compose.ci.yaml
+      COMPOSE_PROJECT_NAME: ci-${{ github.run_id }}-${{ github.run_attempt }}
+      POSTGRES_IMAGE: postgres:16-alpine
+      EDGE_IMAGE: nginxinc/nginx-unprivileged:stable-alpine
+      TRIVY: ghcr.io/aquasecurity/trivy:0.70.0@sha256:85e87be1a96459c38a4eea47dc64eb2d342bb14cd4b4cef96adcf6ff03378b7c
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/python
+      - name: Build once and record immutable image IDs
+        run: |
+          python -m app.bootstrap
+          docker compose config --quiet
+          docker build -f deploy/Dockerfile --pull --platform linux/amd64 -t framelab:local .
+          docker pull "$EDGE_IMAGE"
+          docker pull "$POSTGRES_IMAGE"
+          mkdir -p artifacts/audit
+          {
+            echo "APP_ID=$(docker image inspect -f '{{.Id}}' framelab:local)"
+            echo "POSTGRES_ID=$(docker image inspect -f '{{.Id}}' "$POSTGRES_IMAGE")"
+            echo "EDGE_ID=$(docker image inspect -f '{{.Id}}' "$EDGE_IMAGE")"
+          } | tee artifacts/audit/images.txt >> "$GITHUB_ENV"
+      - name: Scan archives without mounting the Docker socket
+        run: |
+          mkdir -p "$RUNNER_TEMP/images" "$RUNNER_TEMP/trivy"
+          docker save -o "$RUNNER_TEMP/images/app.tar" framelab:local
+          docker save -o "$RUNNER_TEMP/images/postgres.tar" "$POSTGRES_IMAGE"
+          docker save -o "$RUNNER_TEMP/images/edge.tar" "$EDGE_IMAGE"
+          scan() {
+            docker run --rm \
+              -v "$RUNNER_TEMP/images:/images:ro" \
+              -v "$RUNNER_TEMP/trivy:/root/.cache/trivy" \
+              "$TRIVY" image --input "/images/$1.tar" "${@:2}"
+          }
+          result=0
+          for name in app edge postgres; do
+            scan "$name" --format cyclonedx > "artifacts/audit/$name.cdx.json"
+            scan "$name" --scanners vuln --severity LOW,MEDIUM --exit-code 0
+            scan "$name" --scanners vuln --severity HIGH,CRITICAL --exit-code 1 \
+              --format json > "artifacts/audit/$name.json" || result=1
+          done
+          exit "$result"
+      - name: Verify the running containers use the scanned images
+        run: |
+          docker compose up -d --no-build --pull never --wait --wait-timeout 120
+          for service in api worker edge postgres; do
+            expected="$APP_ID"
+            if [[ "$service" == postgres ]]; then expected="$POSTGRES_ID"; fi
+            if [[ "$service" == edge ]]; then expected="$EDGE_ID"; fi
+            test "$(docker inspect -f '{{.Image}}' "$(docker compose ps -q "$service")")" = "$expected"
+          done
+          docker compose exec -T edge nginx -t
+          python -m tests.smoke
+      - name: Record service state without environment values
+        if: always() && hashFiles('.env') != ''
+        run: |
+          mkdir -p artifacts/audit
+          docker compose ps --all --format json > artifacts/audit/services.json
+      - name: Stop the isolated CI project
+        if: always() && hashFiles('.env') != ''
+        run: docker compose down --volumes --remove-orphans
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: image-audit-${{ github.sha }}
+          path: artifacts/audit/
+          retention-days: 7

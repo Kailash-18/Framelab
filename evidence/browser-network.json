@@ -1,0 +1,47 @@
+[
+  {
+    "method": "GET",
+    "path": "/",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/api/jobs/{id}",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/api/me",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/api/ops",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/assets/app.js",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/assets/config.json",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/assets/style.css",
+    "status": 200
+  },
+  {
+    "method": "POST",
+    "path": "/api/generate",
+    "status": 202
+  },
+  {
+    "method": "POST",
+    "path": "/api/login",
+    "status": 200
+  }
+]

@@ -1,0 +1,108 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+systemctl enable --now docker
+install -d -m 700 /opt/framelab /srv/framelab
+cd /opt/framelab
+
+mkdir -p edge
+echo '${compose}' | base64 -d | gzip -d > compose.yaml
+echo '${override}' | base64 -d | gzip -d > compose.aws.yaml
+echo '${nginx}' | base64 -d | gzip -d > edge/nginx.conf
+chmod 0644 edge/nginx.conf
+export APP_IMAGE='${registry}/framelab/app@${app}'
+export EDGE_IMAGE='${registry}/framelab/edge@${edge}'
+DOCKER_CONFIG=$(mktemp -d)
+export DOCKER_CONFIG
+trap 'rm -rf -- "$${DOCKER_CONFIG:?}"' EXIT
+for attempt in {1..12}; do
+  if aws ecr get-login-password --region '${region}' | docker login --username AWS --password-stdin '${registry}'; then
+    break
+  fi
+  sleep 5
+done
+docker pull "$APP_IMAGE"
+docker pull "$EDGE_IMAGE"
+export PGHOST='${db_host}'
+install -m 0444 /etc/framelab/rds-ca.pem rds-ca.pem
+install -d -m 0700 /srv/framelab/secrets
+for role in api worker; do
+  dest="/srv/framelab/secrets/$role"_password
+  aws ssm get-parameter --region '${region}' --name "/${project}/db/$role" \
+    --with-decryption --query Parameter.Value --output text > "$dest.new"
+  [[ -s "$dest.new" ]]
+  chmod 0444 "$dest.new"
+  mv -f "$dest.new" "$dest"
+done
+# All replicas use one signing key and the same demo credentials.
+aws ssm get-parameter --region '${region}' --name '/${project}/app/env' \
+  --with-decryption --query Parameter.Value --output text |
+  python3 -c '
+import json, re, sys
+data = json.load(sys.stdin)
+for key in ("SIGNING_KEY", "LUNA_PASSWORD", "RIVER_PASSWORD", "OPS_PASSWORD"):
+    if not re.fullmatch("[0-9a-f]{64}", data[key]):
+        raise SystemExit("Invalid application parameter")
+    print(key + "=" + data[key])
+' > /srv/framelab/.env.new
+echo 'EXPECTED_WORKERS=${minimum_hosts}' >> /srv/framelab/.env.new
+mv /srv/framelab/.env.new /srv/framelab/.env
+ln -sfn /srv/framelab/.env .env
+printf 'PGHOST=%s\nAPP_IMAGE=%s\nEDGE_IMAGE=%s\nBIND_IP=0.0.0.0\n' "$PGHOST" "$APP_IMAGE" "$EDGE_IMAGE" > deployment.env
+ln -sfn /srv/framelab/secrets secrets
+export BIND_IP=0.0.0.0 PORT=8080
+# Wait for the operator migration without placing the administrator secret on EC2.
+ready=false
+for attempt in {1..120}; do
+  if PGSSLMODE=verify-full PGSSLROOTCERT="$PWD/rds-ca.pem" PGCONNECT_TIMEOUT=4 \
+     PGPASSWORD="$(cat secrets/api_password)" psql -X -w -U framelab_api -d framelab \
+       -c 'SELECT * FROM public.framelab_counts() LIMIT 1' >/dev/null 2>&1 &&
+     PGSSLMODE=verify-full PGSSLROOTCERT="$PWD/rds-ca.pem" PGCONNECT_TIMEOUT=4 \
+     PGPASSWORD="$(cat secrets/worker_password)" psql -X -w -U framelab_worker -d framelab \
+       -c 'SELECT id FROM public.jobs LIMIT 0' >/dev/null 2>&1; then
+    ready=true
+    break
+  fi
+  sleep 10
+done
+if [[ "$ready" != true ]]; then
+  echo "Database initialization pending. Follow db/README.md to start Compose." >&2
+  exit 1
+fi
+docker compose -f compose.yaml -f compose.aws.yaml up -d --no-build --pull never --wait --wait-timeout 120
+curl -fsS http://127.0.0.1:8080/health
+
+%{ if queue_scaling ~}
+# Publish from the host so containers need no instance credentials.
+cat > /opt/framelab/report-jobs <<'SCRIPT'
+#!/usr/bin/env bash
+set -euo pipefail
+cd /opt/framelab
+jobs=$(docker compose --env-file .env --env-file deployment.env -f compose.yaml -f compose.aws.yaml exec -T api python -c '
+from app import pg_queue
+counts = pg_queue.stats()
+print((counts.get("queued", 0) + counts.get("running", 0)) / max(1, pg_queue.active_workers()))
+')
+aws cloudwatch put-metric-data --region '${region}' --namespace FrameLab \
+  --metric-name JobsPerWorker --dimensions Project=${project} --value "$jobs"
+SCRIPT
+chmod 0700 /opt/framelab/report-jobs
+cat >/etc/systemd/system/framelab-jobs.service <<'UNIT'
+[Unit]
+After=docker.service network-online.target
+[Service]
+Type=oneshot
+ExecStart=/opt/framelab/report-jobs
+TimeoutStartSec=45
+UNIT
+cat >/etc/systemd/system/framelab-jobs.timer <<'UNIT'
+[Timer]
+OnActiveSec=5s
+OnUnitActiveSec=60s
+AccuracySec=1s
+[Install]
+WantedBy=timers.target
+UNIT
+systemctl daemon-reload
+systemctl enable --now framelab-jobs.timer
+%{ endif ~}

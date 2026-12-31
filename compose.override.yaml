@@ -1,0 +1,37 @@
+services:
+  postgres:
+    image: ${POSTGRES_IMAGE:-postgres:16-alpine}
+    user: "70:70"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs:
+      - /tmp:mode=1777
+      - /var/run/postgresql:uid=70,gid=70,mode=0755
+    mem_limit: 384m
+    environment:
+      POSTGRES_DB: framelab
+      POSTGRES_PASSWORD_FILE: /run/secrets/admin_password
+    secrets: [admin_password, api_password, worker_password]
+    networks: [ledger]
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./db/local.sql:/docker-entrypoint-initdb.d/02-passwords.sql:ro
+    healthcheck:
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, postgres, -d, framelab]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  api:
+    depends_on:
+      postgres:
+        condition: service_healthy
+networks:
+  ledger:
+    internal: true
+volumes:
+  postgres_data: {}
+secrets:
+  admin_password:
+    file: ./secrets/admin_password

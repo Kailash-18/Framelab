@@ -1,0 +1,14 @@
+services:
+  edge:
+    pull_policy: never
+  api:
+    environment: &tls
+      PGSSLMODE: verify-full
+      PGSSLROOTCERT: /run/secrets/rds_ca
+    secrets: [rds_ca]
+  worker:
+    environment: *tls
+    secrets: [rds_ca]
+secrets:
+  rds_ca:
+    file: ./rds-ca.pem

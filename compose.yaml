@@ -1,0 +1,123 @@
+name: framelab
+
+x-runtime: &runtime
+  init: true
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  tmpfs:
+    - /tmp:rw,noexec,nosuid,nodev,size=32m,mode=1777
+  pids_limit: 128
+  logging:
+    driver: json-file
+    options:
+      max-size: "8m"
+      max-file: "3"
+
+x-probe: &probe
+  interval: 5s
+  timeout: 4s
+  retries: 5
+  start_period: 15s
+
+x-app: &app
+  <<: *runtime
+  image: ${APP_IMAGE:-framelab:${RELEASE:-local}}
+  pull_policy: never
+  user: "10001:10001"
+
+services:
+  api:
+    <<: *app
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile
+    mem_limit: ${API_MEMORY:-384m}
+    cpus: ${API_CPUS:-1.0}
+    stop_grace_period: 20s
+    environment:
+      EXPECTED_WORKERS: "${EXPECTED_WORKERS:-1}"
+      FRAMELAB_EDGE_LIMITS: "1"
+      SIGNING_KEY: ${SIGNING_KEY:?run python -m app.bootstrap}
+      LUNA_PASSWORD: ${LUNA_PASSWORD:?missing LUNA_PASSWORD}
+      RIVER_PASSWORD: ${RIVER_PASSWORD:?missing RIVER_PASSWORD}
+      OPS_PASSWORD: ${OPS_PASSWORD:?missing OPS_PASSWORD}
+      PGHOST: ${PGHOST:-postgres}
+      PGDATABASE: framelab
+      PGUSER: framelab_api
+      PG_PASSWORD_FILE: /run/secrets/api_password
+    secrets: [api_password]
+    networks: [internal, ledger]
+    healthcheck:
+      <<: *probe
+      test:
+        - CMD
+        - python
+        - -c
+        - |
+          from urllib.request import urlopen
+          with urlopen("http://127.0.0.1:8000/health", timeout=2) as response:
+              raise SystemExit(response.status != 200)
+
+  worker:
+    <<: *app
+    command: [python, -m, app.worker]
+    mem_limit: ${WORKER_MEMORY:-256m}
+    cpus: ${WORKER_CPUS:-0.75}
+    environment:
+      SLOTS: ${SLOTS:-8}
+      PGHOST: ${PGHOST:-postgres}
+      PGDATABASE: framelab
+      PGUSER: framelab_worker
+      PG_PASSWORD_FILE: /run/secrets/worker_password
+    secrets: [worker_password]
+    networks: [ledger]
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      <<: *probe
+      test:
+        - CMD
+        - python
+        - -c
+        - |
+          from app import pg_queue
+          raise SystemExit(0 if pg_queue.online() else 1)
+
+  edge:
+    <<: *runtime
+    image: ${EDGE_IMAGE:-nginxinc/nginx-unprivileged:stable-alpine}
+    entrypoint: [nginx, -g, "daemon off;"]
+    mem_limit: ${EDGE_MEMORY:-128m}
+    cpus: ${EDGE_CPUS:-0.5}
+    ports:
+      - "${BIND_IP:-127.0.0.1}:${PORT:-8080}:8080"
+    volumes:
+      - type: bind
+        source: ./edge/nginx.conf
+        target: /etc/nginx/nginx.conf
+        read_only: true
+        bind:
+          create_host_path: false
+    networks: [public, internal]
+    depends_on:
+      api:
+        condition: service_healthy
+        restart: true
+    healthcheck:
+      <<: *probe
+      test: [CMD, wget, -q, -O, /dev/null, "http://127.0.0.1:8080/health"]
+
+networks:
+  public: {}
+  ledger: {}
+  internal:
+    internal: true
+
+secrets:
+  api_password:
+    file: ./secrets/api_password
+  worker_password:
+    file: ./secrets/worker_password

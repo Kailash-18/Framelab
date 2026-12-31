@@ -1,0 +1,32 @@
+{
+  "public_metrics": 200,
+  "denied_ops": [
+    403,
+    403,
+    403,
+    403,
+    403
+  ],
+  "auth_alert": false,
+  "anonymous": 401,
+  "owner": 200,
+  "other": 404,
+  "storage": {
+    "/studio.db": 404,
+    "/.env": 404,
+    "/assets/config.json": 200,
+    "/assets/api.py": 404,
+    "/assets/app.js.map": 404,
+    "/files/cf38db82ed2e479db0aa230e68a09d0e": 404
+  },
+  "frontend": "no runtime credentials or loopback URLs found in four resources",
+  "api_burst": {
+    "200": 5,
+    "429": 10
+  },
+  "page_burst": {
+    "200": 29,
+    "429": 6
+  },
+  "rate_alert": true
+}

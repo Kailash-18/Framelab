@@ -1,0 +1,12 @@
+# A crashed service must fail CI, even if it could restart successfully.
+services:
+  postgres:
+    restart: "no"
+    pull_policy: never
+  api:
+    restart: "no"
+  worker:
+    restart: "no"
+  edge:
+    restart: "no"
+    pull_policy: never
