@@ -7,8 +7,8 @@ body{font:16px/1.45 system-ui;color:#183444;background:#f2f5f6;max-width:1120px;
 <small>FRAMELAB / LOCAL ASSESSMENT</small><h1>What can a browser access?</h1>
 <p>Local API checks with Kailash, Kishore and Operations. The retest used SQLite.</p>
 <main>
-<article><small>F02 / LOCAL RETEST</small><h2>Operator activity</h2><b>Alert after five denials</b><p>Operations saw an alert after the API rejected five requests from Kailash to open the dashboard.</p></article>
-<article><small>F01 / LOCAL RETEST</small><h2>Metrics access</h2><b>HTTP 401</b><p>The API now rejects anonymous requests. The Nginx rule still needs a live check.</p></article>
+<article><small>F02 / LOCAL RETEST</small><h2>Operator activity</h2><b>No alert to active alert</b><p>Five unauthorized dashboard requests returned 403 in both tests. Counting those denials triggered an alert on retest.</p></article>
+<article><small>F01 / API AND PROXY</small><h2>Metrics access</h2><b>HTTP 200 to 401</b><p>Anonymous requests previously exposed metrics. The API now requires credentials. Nginx returned 404 in the <a href="https://github.com/Kailash-18/Framelab/actions/runs/53015546933">Compose check</a>.</p></article>
 <article><small>JOB ACCESS</small><h2>Cross-account reads</h2><b>200 and 404</b><p>Kailash could read his job. Kishore received the same response as for a missing job.</p></article>
 <article><small>OBSERVED / BILLING</small><h2>Duplicate requests</h2><b>8 requests • 1 charge</b><p>One worker was killed. The test advanced its lease. The second worker completed the job.</p>The unique ledger entry prevented a second debit.</article>
 <article><small>OBSERVED / CATALOG</small><h2>Automated collection</h2><b>10 of 15 limited</b><p>Five requests succeeded before repeated catalog calls returned 429.</p>Per-account limits and a delay ticket slow bulk access. Slow copying remains possible.</article>

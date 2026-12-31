@@ -26,7 +26,7 @@ A browser can copy anything it can render. Keep valuable decisions on the server
 
 | ID and severity | Asset and impact | Baseline evidence | Fix or recommendation | Owner | Retest |
 |---|---|---|---|---|---|
-| F01 Medium | Metrics exposed workload and timing | Anonymous GET /metrics returned 200 | Require operator and block edge access | API | **Verified (2026-12-31):** `public_metrics: 401` in `evidence/security-after.json` (Nginx 404 pending verification) |
+| F01 Medium | Metrics exposed workload and timing | Anonymous GET /metrics returned 200 | Require an operator session or scrape token and block public access | API | [API retest](../evidence/security-after.json) returned 401. [Compose smoke test](https://github.com/Kailash-18/Framelab/actions/runs/53015546933) confirmed 404 through Nginx. |
 | F02 High | Operator abuse could go unnoticed | Five denied requests returned 403, alert false | Count denied monitoring requests in security window | Operations | **Verified (2026-12-31):** `denied_ops: [403,403,403,403,403]`, `auth_alert: true` in `evidence/security-after.json` |
 | F03 Medium | One compromised host can access the ledger | Local SQLite processes share a file | Verify PostgreSQL grants and external audit logs | Platform | Open |
 | F04 Medium | Distributed bots can rotate identities | Per-process counters, user-agent heuristics | Managed challenge and shared limits across replicas | Security | Cloud verification pending |
